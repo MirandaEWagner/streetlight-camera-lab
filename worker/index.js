@@ -44,13 +44,17 @@ async function photoApi(request,url,env) {
       const origin = request.headers.get("Origin");
       if (site ? site !== "same-origin" : origin && origin !== url.origin) return json({error:"Forbidden origin."},403);
       const scene = url.searchParams.get("scene"), settings = url.searchParams.get("settings") || "";
-      if (!scenes.has(scene) || !/^f\/\d+(\.\d+)? · 1\/\d+ s · ISO \d+$/.test(settings) || settings.length > 60 ||
+      const location = (url.searchParams.get("location") || "").trim();
+      const challenge = (url.searchParams.get("challenge") || "").trim();
+      const supportedScene = scenes.has(scene) || (scene === "generated" && location.length > 0);
+      if (!supportedScene || location.length > 100 || challenge.length > 70 ||
+          !/^f\/\d+(\.\d+)? · 1\/\d+ s · ISO \d+$/.test(settings) || settings.length > 60 ||
           request.headers.get("Content-Type") !== "image/jpeg") return json({error:"Invalid photo."},400);
       const bytes = await readJpeg(request);
       if (!bytes) return json({error:"Invalid JPEG or image too large."},400);
       const id = crypto.randomUUID(), date = String(Date.now());
-      await env.PHOTOS.put(prefix + id,bytes,{httpMetadata:{contentType:"image/jpeg"},customMetadata:{scene,settings,date}});
-      return json({id,scene,settings,date:Number(date)},201);
+      await env.PHOTOS.put(prefix + id,bytes,{httpMetadata:{contentType:"image/jpeg"},customMetadata:{scene,settings,date,location,challenge}});
+      return json({id,scene,settings,date:Number(date),location,challenge},201);
     }
     if (request.method === "GET") {
       const photos = [];
@@ -58,8 +62,10 @@ async function photoApi(request,url,env) {
       do {
         const result = await env.PHOTOS.list({prefix,cursor,include:["customMetadata"],limit:500});
         for (const entry of result.objects) {
-          const {scene,settings,date} = entry.customMetadata || {};
-          if (scenes.has(scene) && settings && Number.isFinite(Number(date))) photos.push({id:entry.key.slice(prefix.length),scene,settings,date:Number(date)});
+          const {scene,settings,date,location,challenge} = entry.customMetadata || {};
+          if ((scenes.has(scene) || (scene === "generated" && location)) && settings && Number.isFinite(Number(date))) {
+            photos.push({id:entry.key.slice(prefix.length),scene,settings,date:Number(date),location,challenge});
+          }
         }
         cursor = result.truncated ? result.cursor : undefined;
       } while (cursor);
@@ -77,19 +83,18 @@ async function photoApi(request,url,env) {
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/maps-config") {
+    if (url.pathname === "/api/session") {
       if (request.method !== "GET") return json({error:"Method unavailable."},405);
-      if (!request.headers.get("oai-authenticated-user-id")) return json({error:"Sign-in required."},401);
-      const key = env.GOOGLE_MAPS_EMBED_BROWSER_KEY;
-      return json({key:typeof key === "string" && /^[A-Za-z0-9_-]{25,80}$/.test(key) ? key : null});
+      return json({signedIn:Boolean(request.headers.get("oai-authenticated-user-id"))});
     }
-    if (url.pathname.startsWith("/api/")) {
+    if (url.pathname === "/api/photos" || url.pathname.startsWith("/api/photos/")) {
       try {return await photoApi(request,url,env);}
       catch (error) {
         console.error("Photo operation failed",error.name);
         return json({error:"Photo storage unavailable."},503);
       }
     }
+    if (url.pathname.startsWith("/api/")) return json({error:"Not found."},404);
     const entry = assets[url.pathname === "/" ? "/index.html" : url.pathname];
     if (!Array.isArray(entry)) return new Response("Not found",{status:404});
     if (!["GET","HEAD"].includes(request.method)) return new Response("Method unavailable",{status:405});

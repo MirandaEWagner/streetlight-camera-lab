@@ -1,23 +1,23 @@
-# Streetlight Camera Lab
+# CameraLab
 
-Streetlight is a browser-based manual photography simulator for beginners. Change aperture, shutter speed, and ISO to see how exposure, blur, and grain change in three original practice scenes. Explore uses Google Maps and Street View for scouting. The virtual camera saves JPEGs from the practice scenes.
+CameraLab is a manual photography simulator for beginners. Enter any place name to generate an illustrated practice street or choose one of the photographic practice locations. Use the viewfinder to frame a shot, adjust camera settings in third-stop steps, and work through guided photography challenges.
 
-## Run the camera preview
+The Photo Lab accepts your own images and practice captures. You can adjust exposure and color, compare with the original, save named presets and notes, mark favorites, and export JPEGs.
 
-From the repository root, run:
+[Open the live CameraLab website](https://streetlight-camera-lab.freehinny3.chatgpt.site/)
+
+## Run locally
+
+From the repository root:
 
 ```sh
 python3 -m http.server 4173 --directory web
 ```
 
-Open [localhost:4173](http://localhost:4173). You can adjust every camera control and use the Google Maps links. Saving and browsing photos requires the hosted worker and a signed-in account.
+Open [localhost:4173](http://localhost:4173). Images, guest captures, notes, favorites, and presets are stored in this browser. Edited JPEGs export at up to 1600 pixels on the longest side.
 
-## Deploy your own copy
+## Deploy with account sync
 
-The worker expects a ChatGPT Sites deployment with a `PHOTOS` R2 bucket and the platform's authenticated user ID. The worker uses that ID to keep each account's photo folders separate.
-
-1. Register your own Site and add its project ID as `project_id` in `.openai/hosting.json`.
-2. Build with `node worker/build.mjs`. The worker output is `dist/server/index.js` and the build copies the hosting manifest into `dist/.openai/hosting.json`.
-3. To enable embedded maps, set the `GOOGLE_MAPS_EMBED_BROWSER_KEY` runtime value in your Site. Use a browser key limited to the Maps Embed API and your deployed domain. The Explore tab can also accept a browser key for the current tab.
-
-The original hosted installation uses private sign-in. Anyone with the GitHub link can browse this source and run the camera preview locally.
+1. Register your own ChatGPT Site and add its project ID as `project_id` in `.openai/hosting.json`.
+2. Build with `node worker/build.mjs`. The worker is written to `dist/server/index.js`, and the hosting manifest is copied to `dist/.openai/hosting.json`.
+3. Deploy with an R2 binding named `PHOTOS`. Signed-in accounts can sync new practice captures. Uploaded images and Photo Lab settings remain browser-local.

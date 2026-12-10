@@ -4,6 +4,8 @@ const files = new Map([
   ["index.html","text/html; charset=utf-8"],
   ["style.css","text/css; charset=utf-8"],
   ["app.js","text/javascript; charset=utf-8"],
+  ["scenes.js","text/javascript; charset=utf-8"],
+  ["lab.js","text/javascript; charset=utf-8"],
   ["assets/kyoto.jpg","image/jpeg"],
   ["assets/lisbon.jpg","image/jpeg"],
   ["assets/new-york.jpg","image/jpeg"]
