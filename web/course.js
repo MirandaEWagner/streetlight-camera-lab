@@ -99,10 +99,10 @@ const lessons = [
   },
   {
     id:"vertical",level:2,title:"Build a vertical story",skill:"Framing and exposure",
-    city:"Valparaíso, Chile",scene:"Hillside stairway",base:[5.6,250,400],subject:[.60,.85],
+    city:"Valparaíso, Chile",scene:"Hillside stairway",base:[5.6,250,400],subject:[.498,.722],
     concept:"A portrait frame emphasizes height and depth. An off-center subject can provide scale while keeping the viewer’s eye moving through the scene.",
-    setup:"Choose Portrait 3:4, zoom a little, and pan so the person sits in the lower half with room above them. Use f/8 for context.",
-    checks:[{target:"Capture a portrait frame with the subject low, f/8 or narrower, and exposure within ±1 EV.",test:s=>s.ratio==="3:4"&&s.visible&&s.y>=.56&&s.y<=.82&&s.a>=8&&Math.abs(s.ev)<=1,retry:"Choose Portrait 3:4 and place the person in the lower third. Set f/8 or higher, then recover brightness with shutter speed or ISO."}]
+    setup:"Choose Portrait 3:4 and keep the dot on the person inside the outlined area. Try f/8, 1/125 s, ISO 400. Use Example frame to see a crop that works.",
+    checks:[{target:"Use Portrait 3:4, keep the person in the target area, and shoot at f/8 or narrower within ±1 EV.",test:verticalReady,retry:verticalHint}]
   }
 ];
 
@@ -139,6 +139,22 @@ function thirdsDirection(shot) {
   if(Math.abs(dx)>thirdsTolerance)directions.push(dx<0?"left":"right");
   if(Math.abs(dy)>thirdsTolerance)directions.push(dy<0?"up":"down");
   return "Drag the photo "+directions.join(" and ")+" to bring the red-coat dot into the target.";
+}
+const verticalTarget={left:.09,right:.91,top:.56,bottom:.82};
+function verticalChecks(shot) {
+  const {left,right,top,bottom}=verticalTarget;
+  return [
+    {label:"Portrait 3:4",ok:shot.ratio==="3:4",hint:"Choose Portrait 3:4 under Aspect ratio."},
+    {label:"Person in target",ok:shot.x>left&&shot.x<right&&shot.y>=top&&shot.y<=bottom,hint:"Keep the dot on the person inside the outlined area, or use Example frame."},
+    {label:"f/8 or narrower",ok:shot.a>=8,hint:"Set Aperture to f/8 or a higher number."},
+    {label:"Within ±1 EV",ok:Math.abs(shot.ev)<=1,hint:"Bring the exposure meter within ±1 EV. Try f/8, 1/125 s, and ISO 400 in the original lighting."}
+  ];
+}
+function verticalReady(shot) {
+  return verticalChecks(shot).every(check=>check.ok);
+}
+function verticalHint(shot) {
+  return verticalChecks(shot).filter(check=>!check.ok).map(check=>check.hint).join(" ");
 }
 function readCourseProgress() {
   try {

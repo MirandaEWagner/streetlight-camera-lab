@@ -171,3 +171,13 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;background:var(--focu
 .thirds-example-grid button{margin-top:auto;align-self:start}
 @media(max-width:660px){#camera .thirds-examples{order:5;margin-top:0}#camera[data-lesson="thirds"] .lesson-coach{order:6}}
 @media(max-width:390px){.thirds-example-grid{grid-template-columns:1fr}}
+
+#camera[data-lesson="vertical"] .view-guide{position:relative;inset:auto;margin:.4rem 0;max-width:none}
+.vertical-target{position:absolute;pointer-events:none;border:2px dashed #ffdb90;background:#ffdb901b;border-radius:6px}
+.vertical-target.aligned{border-style:solid;border-color:var(--accent);background:#d7fa7517}
+.vertical-guide{margin:.4rem 0;padding:.6rem .7rem;background:#302b1d;border-left:3px solid #eed18c;border-radius:5px;color:#f7eacb}
+.vertical-guide.aligned{background:#273320;border-color:var(--accent);color:#e3f6bc}
+.vertical-guide p{margin:0 0 .45rem;line-height:1.4;font-size:.88rem}
+.vertical-guide ul{padding:0;margin:0;list-style:none;display:flex;flex-wrap:wrap;gap:.35rem}
+.vertical-guide li{padding:.22rem .37rem;border:1px solid #7e7253;border-radius:4px;font-size:.75rem}
+.vertical-guide li.done{color:#e3f6bc;border-color:#799451;background:#273320}

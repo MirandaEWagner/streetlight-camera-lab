@@ -27,13 +27,16 @@
         <div id="focus-point" class="focus-point" aria-hidden="true"></div>
         <div id="thirds-target" class="thirds-target" aria-hidden="true" hidden></div>
         <span id="thirds-subject" class="thirds-subject" aria-hidden="true" hidden></span>
+        <div id="vertical-target" class="vertical-target" aria-hidden="true" hidden></div>
+        <span id="vertical-subject" class="thirds-subject" aria-hidden="true" hidden></span>
         <div class="view-bottom"><span id="image-settings">f/5.6 · 1/125 s · ISO 400</span><span>SIMULATED SCENE</span></div>
       </div>
 
         <p id="thirds-hint" class="thirds-hint" role="status" hidden></p>
+        <div id="vertical-guide" class="vertical-guide" hidden><p id="vertical-status" role="status"></p><ul id="vertical-checklist" aria-label="Final shot requirements"></ul></div>
         <div id="view-guide" class="view-guide"><div><strong>Set up the shot</strong><button id="close-view-guide" type="button" aria-label="Hide setup tip">×</button></div><p id="view-guide-text"></p></div>
       </div>
-      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="show-thirds-examples" type="button" hidden>Framing examples</button><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
+      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="use-vertical-example" type="button" hidden>Example frame</button><button id="show-thirds-examples" type="button" hidden>Framing examples</button><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
       <details class="frame-panel" open><summary>Frame the shot</summary><div class="frame-controls">
         <label>Aspect ratio<select id="ratio"><option value="16:9">Wide · 16:9</option><option value="4:3">Classic · 4:3</option><option value="1:1">Square · 1:1</option><option value="3:4">Portrait · 3:4</option></select></label>
         <label>Zoom <output id="zoom-value">1.0×</output><input id="zoom" type="range" min="1" max="2.75" value="1" step=".05"></label>

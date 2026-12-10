@@ -227,11 +227,12 @@ function render() {
   outputContext.drawImage(photoSurface,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
   const point=focusMode===0 ? subjectPoint() : focus;
   const focusPosition=projectPoint(crop,point);
-  const useThirdsGuide=activeLesson?.id==="thirds";
+  const useThirdsGuide=activeLesson?.id==="thirds",useVerticalGuide=activeLesson?.id==="vertical";
   const focusBox=$("focus-point");
-  focusBox.hidden=(useThirdsGuide&&focusMode===0)||!pointInFrame(focusPosition);
+  focusBox.hidden=((useThirdsGuide||useVerticalGuide)&&focusMode===0)||!pointInFrame(focusPosition);
   positionOverlay(focusBox,focusPosition);
   if(useThirdsGuide)updateThirdsGuide(crop);
+  if(useVerticalGuide)updateVerticalGuide();
 }
 function pointInFrame({x,y}) {
   return x>=0&&x<=1&&y>=0&&y<=1;
@@ -255,6 +256,36 @@ function updateThirdsGuide(crop=viewport()) {
   const message=thirdsDirection(shot);
   if(hint.textContent!==message)hint.textContent=message;
 }
+const verticalItems=["Portrait","Subject","Aperture","Exposure"].map(()=>{
+  const item=document.createElement("li");
+  $("vertical-checklist").append(item);
+  return item;
+});
+function updateVerticalGuide() {
+  const shot=captureState(),checks=verticalChecks(shot),aligned=checks.every(check=>check.ok);
+  const target=$("vertical-target"),marker=$("vertical-subject"),status=$("vertical-status");
+  target.hidden=shot.ratio!=="3:4";
+  marker.hidden=!pointInFrame(shot);
+  positionOverlay(marker,shot);
+  target.classList.toggle("aligned",checks[1].ok);
+  $("vertical-guide").classList.toggle("aligned",aligned);
+  const message=aligned?"Ready to shoot. All four requirements are met.":checks.find(check=>!check.ok).hint;
+  if(status.textContent!==message)status.textContent=message;
+  checks.forEach(({label,ok},i)=>{
+    const text=(ok?"✓ ":"○ ")+label;
+    if(verticalItems[i].textContent!==text)verticalItems[i].textContent=text;
+    verticalItems[i].classList.toggle("done",ok);
+  });
+}
+$("use-vertical-example").addEventListener("click",()=>{
+  if(activeLesson?.id!=="vertical")return;
+  $("ratio").value="3:4";
+  $("zoom").value=1;
+  panX=selected.subject[0];panY=.5;
+  setFocus(0);updateFinder();
+  canvas.focus({preventScroll:true});
+  canvas.scrollIntoView({block:"nearest"});
+});
 function thirdsExampleFrame(example) {
   const zoom=1.4,ratio="16:9",[x,y]=selected.subject;
   return {zoom,ratio,centerX:x+(.5-example.x)/zoom,centerY:y+(.5-example.y)/zoom};
@@ -600,7 +631,7 @@ function openLesson(lesson,navigate=true) {
   $("checkpoint-result").hidden=true;
   $("advance-lesson").hidden=true;
   $("dial-coach").hidden=true;
-  const thirds=lesson?.id==="thirds";
+  const thirds=lesson?.id==="thirds",vertical=lesson?.id==="vertical";
   $("camera").dataset.lesson=lesson?.id || "";
   $("thirds-examples").hidden=true;
   $("thirds-target").hidden=true;
@@ -608,6 +639,14 @@ function openLesson(lesson,navigate=true) {
   $("thirds-hint").hidden=!thirds;
   $("show-thirds-examples").hidden=!thirds;
   $("thirds-hint").textContent="";
+  $("vertical-guide").hidden=!vertical;
+  $("use-vertical-example").hidden=!vertical;
+  $("vertical-target").hidden=true;
+  $("vertical-subject").hidden=true;
+  if(vertical){
+    const {left,right,top,bottom}=verticalTarget,style=$("vertical-target").style;
+    style.inset=top*100+"% "+(1-right)*100+"% "+(1-bottom)*100+"% "+left*100+"%";
+  }
   setGrid(thirds);
   setGuide(Boolean(lesson));
   if(lesson) {
