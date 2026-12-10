@@ -30,7 +30,7 @@
 
         <div id="view-guide" class="view-guide"><div><strong>Set up the shot</strong><button id="close-view-guide" type="button" aria-label="Hide setup tip">×</button></div><p id="view-guide-text"></p></div>
       </div>
-      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="compare" type="button" aria-pressed="false">Compare</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
+      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
       <details class="frame-panel" open><summary>Frame the shot</summary><div class="frame-controls">
         <label>Aspect ratio<select id="ratio"><option value="16:9">Wide · 16:9</option><option value="4:3">Classic · 4:3</option><option value="1:1">Square · 1:1</option><option value="3:4">Portrait · 3:4</option></select></label>
         <label>Zoom <output id="zoom-value">1.0×</output><input id="zoom" type="range" min="1" max="2.75" value="1" step=".05"></label>
@@ -55,6 +55,11 @@
 </section>
 <section id="challenges" class="page" hidden aria-labelledby="challenge-title">
   <div class="intro"><div><div class="eyebrow">FIELD GUIDE</div><h1 id="challenge-title">Your learning path.</h1><p>Earn a badge for each completed lesson and a milestone badge for each level. Progress is saved in this browser.</p></div></div>
+  <section class="badge-collection" aria-labelledby="earned-title">
+    <div class="level-heading"><h2 id="earned-title" tabindex="-1">Earned badges</h2><span class="course-badge" id="badge-count">0 / 12</span></div>
+    <p id="empty-badges">Finish a lesson’s photo checkpoints to earn your first badge.</p>
+    <div id="earned-badges" class="badge-shelf"></div>
+  </section>
   <div id="course-levels"></div>
   <p class="course-sources">Further reading <a href="https://www.krosephoto.com/wp-content/uploads/2019/02/Sweet-Clicks-Photography-Workbook.pdf" target="_blank" rel="noopener">Sweet Clicks Photography Workbook</a> and <a href="https://support.apple.com/guide/iphone/use-advanced-camera-tools-ipht182e41vsz41/ios" target="_blank" rel="noopener">Apple’s iPhone camera tools</a>.</p>
 </section>
@@ -82,6 +87,15 @@
   <div id="folders"></div>
 </section>
 </main>
+<dialog id="badge-dialog" class="badge-dialog" aria-labelledby="badge-title" aria-describedby="badge-message">
+  <button class="badge-close" id="dismiss-badge" type="button" aria-label="Close badge">×</button>
+  <div id="badge-illustration"></div>
+  <div class="badge-dialog-content">
+    <p class="eyebrow" id="badge-kicker">BADGE EARNED</p><h2 id="badge-title"></h2><p id="badge-message"></p>
+    <p id="badge-milestone" class="course-badge earned" hidden></p>
+    <div class="badge-actions"><button id="badge-keep" type="button">Keep practicing</button><button id="badge-collection-link" class="primary" type="button">View earned badges</button></div>
+  </div>
+</dialog>
 <div id="notice" class="notice" role="status" hidden></div>
 <footer class="bottom"><span>CameraLab</span><span>Practice scenes are simulated.</span></footer>
 </body>

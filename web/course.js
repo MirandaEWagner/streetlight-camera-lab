@@ -25,7 +25,7 @@ const lessons = [
     id:"freeze",level:0,title:"Freeze the action",skill:"Shutter speed",
     city:"New York, USA",scene:"Crosswalk",base:[5.6,250,200],subject:[.42,.63],moving:true,
     concept:"Shutter speed controls how long the camera collects light. A shorter exposure freezes motion more clearly and captures less light.",
-    setup:"Keep the taxi in view. Frame it side-on and leave space in front of it.",
+    setup:"Watch the taxi cross the viewfinder. Set a fast shutter, then take the shot while it’s in frame. Use Pause motion if you need time to set up.",
     checks:[{target:"Keep the taxi in frame and shoot at 1/500 s or faster.",test:s=>s.speed>=500&&s.visible,retry:"Move Shutter speed toward Faster until it reads 1/500 s or faster. Keep the taxi in the frame."}]
   },
   {

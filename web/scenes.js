@@ -138,3 +138,54 @@ function paintWalker(ctx,x,y,scale,phase) {
   ctx.fillStyle="#353149";ctx.beginPath();ctx.ellipse(6,-81,8,4,0,Math.PI,2*Math.PI);ctx.fill();
   ctx.restore();
 }
+
+// Trace the taxi from the original photograph so the body and wheels move together.
+function makeTaxiSprite(canvas,photo) {
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.scale(canvas.width/1152,canvas.height/648);
+  const silhouette=new Path2D(
+    "M149 425 Q151 416 157 405 L162 374 Q158 366 173 362 L213 351 "+
+    "Q258 331 301 313 Q342 300 388 297 L449 295 L456 277 L466 276 "+
+    "L475 297 Q518 298 554 313 L639 351 Q655 360 680 364 "+
+    "L749 376 Q789 383 810 408 L818 421 L826 430 L827 451 L818 453 "+
+    "Q823 462 816 467 L817 481 Q804 491 737 492 "+
+    "Q732 511 709 515 Q686 520 666 510 Q651 502 644 487 "+
+    "L330 487 Q322 505 305 511 Q283 519 261 511 Q242 503 234 482 "+
+    "L177 480 Q157 477 151 466 L147 445 Z"
+  );
+  ctx.clip(silhouette);
+  ctx.drawImage(photo,0,0,1152,648);
+  ctx.restore();
+}
+
+const taxiTrack={speed:.076,width:1560,start:350,sourceCenter:404};
+function taxiX(clock) {
+  const leadOut=300;
+  return ((clock-1600)*taxiTrack.speed+taxiTrack.start+leadOut)%taxiTrack.width-leadOut;
+}
+
+function paintTaxi(ctx,sprite,exposureLayer,clock,shutter) {
+  const shift=taxiX(clock)-taxiTrack.sourceCenter;
+  const ground=490/648*sprite.height;
+  ctx.save();
+  ctx.translate(shift+taxiTrack.sourceCenter,ground);
+  ctx.scale(.95,.055);
+  const shadow=ctx.createRadialGradient(0,0,120,0,0,285);
+  shadow.addColorStop(0,"#05070a88");shadow.addColorStop(1,"#05070a00");
+  ctx.fillStyle=shadow;ctx.fillRect(-285,-285,570,570);
+  ctx.restore();
+
+  const trail=Math.min(43,shutter*taxiTrack.speed*1700);
+  const samples=trail>1.1?Math.min(13,Math.ceil(trail/2)+1):1;
+  if(samples===1){ctx.drawImage(sprite,shift,0);return;}
+  const smear=exposureLayer.getContext("2d");
+  smear.clearRect(0,0,sprite.width,sprite.height);
+  smear.save();
+  smear.globalCompositeOperation="lighter";
+  smear.globalAlpha=1/samples;
+  for(let i=0;i<samples;i++)smear.drawImage(sprite,shift-i*trail/(samples-1),0);
+  smear.restore();
+  ctx.drawImage(exposureLayer,0,0);
+}

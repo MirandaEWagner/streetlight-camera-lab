@@ -126,3 +126,27 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;background:var(--focu
 .finder-shell{position:relative;min-width:0}
 @media(max-width:860px){.view-guide{position:relative;inset:auto;margin:.35rem 0;max-width:none;padding:.48rem .66rem}.view-guide p{font-size:.86rem}}
 @media(max-width:660px){#camera .workspace>.left{display:contents}#camera .finder-shell{order:1}#camera .view-tools{order:2}#camera .controls{order:3}#camera .frame-panel{order:4;margin-top:0}#camera .lesson-coach{order:5;margin-top:0}#camera .workspace{gap:.7rem}}
+
+.badge-collection{margin:0 0 2rem}
+.badge-collection>p{color:var(--muted);line-height:1.45}
+.badge-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:.7rem;margin-top:.7rem}
+.badge-card{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;padding:0;text-align:left}
+.badge-card-name{display:block;padding:.57rem .65rem;font-size:.84rem;font-weight:720}
+.badge-art{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;aspect-ratio:16/9;background:var(--badge-color)}
+.badge-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.badge-art::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,transparent 15%,#111a 100%),linear-gradient(135deg,color-mix(in srgb,var(--badge-color) 35%,transparent),#1115)}
+.badge-emblem{display:grid;place-items:center;aspect-ratio:1;width:3.15rem;border:3px double var(--badge-color);outline:1px solid color-mix(in srgb,var(--badge-color) 70%,transparent);outline-offset:4px;border-radius:50%;background:#182016;color:var(--badge-color);font:700 1.5rem var(--mono);box-shadow:0 5px 14px #0007}
+.badge-dialog{width:min(440px,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);padding:0;background:var(--panel);color:var(--text);border:1px solid #647450;border-radius:14px;overflow:auto;box-shadow:0 16px 78px #000b}
+.badge-dialog::backdrop{background:#080b08c7}
+.badge-dialog .badge-art{max-height:15rem}
+.badge-dialog .badge-emblem{width:5.2rem;font-size:2.5rem}
+.badge-close{position:absolute;z-index:1;top:.55rem;right:.55rem;background:#141814;line-height:1;font-size:1.25rem}
+.badge-dialog-content{padding:1.15rem 1.2rem}
+.badge-dialog-content h2{font-size:clamp(1.55rem,5vw,2rem);margin:.36rem 0}
+.badge-dialog-content p{margin:.42rem 0;color:var(--muted);line-height:1.48}
+.badge-dialog-content .eyebrow{color:var(--accent)}
+.badge-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1rem}
+@media(prefers-reduced-motion:no-preference){
+  .badge-dialog[open] .badge-emblem{animation:badge-reveal .28s ease-out both}
+  @keyframes badge-reveal{from{transform:scale(.82);opacity:.35}to{transform:scale(1);opacity:1}}
+}

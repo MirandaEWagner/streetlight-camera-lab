@@ -1,6 +1,6 @@
 # CameraLab
 
-CameraLab teaches manual photography through twelve guided lessons. Begin with aperture, shutter speed, and ISO. Then practice composition, subject movement, and combining camera settings in challenging light. Each lesson uses its own street photograph and has one or more shot checkpoints. The Challenges page shows completed lessons and earned badges.
+CameraLab teaches manual photography through twelve guided lessons. Begin with aperture, shutter speed, and ISO. Then practice composition, subject movement, and combining camera settings in challenging light. Each lesson uses its own street photograph and has one or more shot checkpoints. A lesson’s first completion opens a badge reveal with a challenge-specific emblem and scene. Earned badges can be opened again in Challenges. The Freeze the action lesson has a moving taxi and a pause control.
 
 - [Open the course](https://streetlight-camera-lab.freehinny3.chatgpt.site/)
 - [Photography workbook](https://www.krosephoto.com/wp-content/uploads/2019/02/Sweet-Clicks-Photography-Workbook.pdf)
@@ -39,3 +39,5 @@ The twelve lesson JPEGs in `web/assets/` were made with ImageGen. Each prompt sp
 - **light.jpg** — A corner in Copenhagen with a person in a mustard coat at x=50%, y=62% stepping through a real patch of side sunlight, shaded brick surroundings, strong distinction between sunset light and shadow, no artificial effects.
 - **night.jpg** — A photorealistic historic Kyoto alley in blue hour light, one cyclist passing through the middle of the frame around x=51% y=64%, glowing soft lanterns and textured dark wooden shops, wet street with subtle reflections, sharply defined rider, no baked-in motion blur.
 - **vertical.jpg** — A steep colorful old street in Valparaíso with tall facades, vertiginous stairway near x=52%, strong vertical edges, tiny person at x=50%, y=68% for scale, bright detail in windows, plain sky at top, enough height and room to crop portrait.
+
+For the moving taxi, ImageGen retouched the original Freeze the action photograph to remove the taxi and its shadow while preserving the setting and reconstructing the road, crosswalk, curb, railing, shrubs, and stoop. The cleaned background is stored in `web/assets/freeze-street.jpg`. The original taxi is drawn on a separate Canvas layer.

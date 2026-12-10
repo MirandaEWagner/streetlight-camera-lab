@@ -13,6 +13,7 @@ const canvas=$("preview"), outputContext=canvas.getContext("2d");
 const width=960,height=540;
 const makeLayer=()=>Object.assign(document.createElement("canvas"),{width,height});
 const base=makeLayer(),layer=makeLayer(),photoSurface=makeLayer();
+const taxiSprite=makeLayer(),taxiExposure=makeLayer();
 const surface=photoSurface.getContext("2d",{willReadFrequently:true});
 const noise=new Float32Array(width*height);
 let seed=987653;
@@ -23,7 +24,7 @@ for (let i=0;i<noise.length;i++) {
 const linear=Float64Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4);
 let sceneId="kyoto",selected=scenes.kyoto,focus=[...selected.subject],focusMode=0;
 let ready=false,saving=false,frame=0,imageVersion=0,currentPage="",galleryVersion=0,noticeTimer;
-let compare=false,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").matches,clock=1600,lastRender=0;
+let taxiReady=false,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").matches,clock=1600,lastRender=0;
 let panX=.5,panY=.5,drag,activeLesson,attempt=[],lessonRun=0,lightMode="natural";
 let courseProgress=readCourseProgress();
 const completed = lesson=>Boolean(courseProgress[lesson.id]?.completed);
@@ -63,7 +64,6 @@ const sliders = settings.map((setting, index) => {
   max.textContent = setting.max;
   $("sliders").append(row);
   input.addEventListener("input", () => {
-    setCompare(false);
     update();
     showDialCoach(index);
   });
@@ -130,18 +130,20 @@ function blurred(radius, horizontal) {
 function scheduleRender() {
   if (ready && !frame) frame=requestAnimationFrame(tick);
 }
+function motionAvailable() { return sceneId==="generated" || taxiReady; }
 function tick(time) {
   frame=0;
-  if (!ready || currentPage!=="camera") return;
-  if (sceneId==="generated" && motionPlaying && lastRender) {
+  if (!ready || currentPage!=="camera" || $("badge-dialog").open) return;
+  if (motionAvailable() && motionPlaying && lastRender) {
     if(time-lastRender<32){scheduleRender();return;}
     clock+=Math.min(100,time-lastRender);
   }
   lastRender=time;
   render();
-  if (sceneId==="generated" && motionPlaying) scheduleRender();
+  if (motionAvailable() && motionPlaying) scheduleRender();
 }
 function subjectPoint() {
+  if(taxiReady)return [taxiX(clock)/width,.63];
   if(sceneId!=="generated")return selected.subject;
   const speed=selected.walker ? .061 : .137;
   return [((clock*speed+250)%1120-80)/width,selected.riderY-.07];
@@ -166,25 +168,25 @@ function drawEffects() {
   const current=values(),[aperture,shutter,iso]=current;
   const movingSubject=subjectPoint(), target=focusMode===0?movingSubject:focus;
   surface.drawImage(base,0,0);
-  if (!compare) {
-    const blur=Math.max(0,11-Math.log2(aperture/1.4)*3.2);
-    if(blur>.5) {
-      const ctx=blurred(blur,false);
-      softMask(ctx,target,width*.48,height*.52,false);
+  const blur=Math.max(0,11-Math.log2(aperture/1.4)*3.2);
+  if(blur>.5) {
+    const ctx=blurred(blur,false);
+    softMask(ctx,target,width*.48,height*.52,false);
+    surface.drawImage(layer,0,0);
+  }
+  if(taxiReady) {
+    paintTaxi(surface,taxiSprite,taxiExposure,clock,shutter);
+  } else if(sceneId!=="generated"&&selected.moving!==false) {
+    const movement=Math.min(35,shutter*170);
+    if(movement>.65) {
+      const ctx=blurred(movement,true);
+      softMask(ctx,movingSubject,width*.21,height*.31,true);
       surface.drawImage(layer,0,0);
-    }
-    if(sceneId!=="generated"&&selected.moving!==false) {
-      const movement=Math.min(35,shutter*170);
-      if(movement>.65) {
-        const ctx=blurred(movement,true);
-        softMask(ctx,movingSubject,width*.21,height*.31,true);
-        surface.drawImage(layer,0,0);
-      }
     }
   }
   if(sceneId==="generated") {
     const x=movingSubject[0]*width,y=selected.riderY*height;
-    const trail=compare?0:Math.min(54,shutter*210);
+    const trail=Math.min(54,shutter*210);
     const count=trail>1.2?Math.min(13,Math.ceil(trail/2)+1):1;
     for(let i=count-1;i>=0;i--) {
       surface.globalAlpha=count===1 ? 1 : .28;
@@ -193,7 +195,6 @@ function drawEffects() {
     }
     surface.globalAlpha=1;
   }
-  if(compare)return;
   const gain=2**exposure(current), light=lightingModes[lightMode];
   const [red,green,blue]=[light.red,1,light.blue].map(channel=>linear.map(value=>{
     const scaled=Math.max(0,value*gain*channel);
@@ -217,7 +218,7 @@ function render() {
   outputContext.drawImage(photoSurface,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
   const point=focusMode===0 ? subjectPoint() : focus;
   const left=(point[0]*width-crop.x)/crop.w,top=(point[1]*height-crop.y)/crop.h;
-  $("focus-point").hidden=compare||left<0||left>1||top<0||top>1;
+  $("focus-point").hidden=left<0||left>1||top<0||top>1;
   $("focus-point").style.left=left*100+"%";
   $("focus-point").style.top=top*100+"%";
 }
@@ -229,12 +230,6 @@ function setFocus(mode,point) {
   focusMode=mode;
   if(point)focus=point;
   $("focus").textContent="Focus · "+["Subject","Background","Foreground","Custom"][mode];
-  scheduleRender();
-}
-function setCompare(state) {
-  compare=state;
-  $("compare").setAttribute("aria-pressed",String(state));
-  $("view-mode").textContent=state?"ORIGINAL":"LIVE VIEW";
   scheduleRender();
 }
 function setGrid(state) {
@@ -260,7 +255,7 @@ function selectScene(locationName,subjectType,lesson) {
   const id=lesson ? lesson.id : (!subjectType&&Object.hasOwn(scenes,preset)?preset:"generated");
   sceneId=id;
   const version=++imageVersion;
-  ready=false;$("capture").disabled=true;
+  ready=false;taxiReady=false;$("capture").disabled=true;
   lastRender=0;clock=1600;
   selected=lesson ? {city:lesson.city,title:lesson.scene,light:lesson.skill,base:lesson.base,subject:lesson.subject,moving:!!lesson.moving,lesson:true} : scenes[id] || {
     city:normalized,base:[5.6,250,400],...paintStreet(base.getContext("2d"),normalized,width,height)
@@ -272,17 +267,33 @@ function selectScene(locationName,subjectType,lesson) {
   $("scene-light").textContent=selected.light;
   $("folder-name").textContent=selected.city;
   $("motion").hidden=id!=="generated";
-  motionLabel();setCompare(false);resetFrame();
+  motionLabel();resetFrame();
   applyCameraSettings(selected.base);
   const complete=()=>{
     ready=true;$("capture").disabled=saving;render();scheduleRender();
   };
   if(id==="generated"){complete();return;}
   const image=new Image();
-  image.onload=()=>{
+  image.onload=async()=>{
     if(version!==imageVersion)return;
-    const scale=Math.max(width/image.width,height/image.height),w=image.width*scale,h=image.height*scale;
-    base.getContext("2d").drawImage(image,(width-w)/2,(height-h)/2,w,h);
+    let background=image;
+    if(id==="freeze") {
+      const street=new Image();
+      street.src="assets/freeze-street.jpg";
+      try {
+        await street.decode();
+        if(version!==imageVersion)return;
+        makeTaxiSprite(taxiSprite,image);
+        taxiReady=true;
+        background=street;
+        $("motion").hidden=false;
+      } catch {
+        if(version!==imageVersion)return;
+        notify("Taxi motion could not load. The still scene is available.");
+      }
+    }
+    const scale=Math.max(width/background.width,height/background.height),w=background.width*scale,h=background.height*scale;
+    base.getContext("2d").drawImage(background,(width-w)/2,(height-h)/2,w,h);
     complete();
   };
   image.onerror=()=>{if(version===imageVersion)notify("This practice scene could not load. Try another location.");};
@@ -298,7 +309,7 @@ async function capture() {
   const lesson=activeLesson, run=lessonRun, captured=lesson ? captureState() : null;
   const scene=selected.lesson?"generated":sceneId,place=selected.city,notes=$("image-settings").textContent,challenge=lesson?.title || "";
   try {
-    setCompare(false);render();
+    render();
     const blob=await jpeg(canvas);
     if(await session) {
       const response=await fetch(photosEndpoint+"?"+new URLSearchParams({scene,location:place,settings:notes,challenge}),{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
@@ -418,6 +429,66 @@ function renderCheckpoints() {
   });
   $("lesson-badge").hidden=!completed(activeLesson);
 }
+const badgeDesigns={
+  aperture:["🌷","#f39593","Aperture explorer","Compared two lens openings to see how aperture changes depth of field."],
+  freeze:["🚕","#ffd268","Action stopper","Timed a fast shutter to capture the taxi in motion."],
+  iso:["◒","#b9a4ff","Signal detective","Compared low and high ISO to see the tradeoff between brightness and grain."],
+  thirds:["▦","#8cd9c7","Thirds spotter","Placed your subject near a grid intersection."],
+  blur:["≋","#edb481","Motion storyteller","Captured a sharp subject and then gave its movement a visible trail."],
+  focus:["⌖","#b1d8ec","Focus finder","Used a wide aperture and selected the subject as your focus point."],
+  candid:["▣","#eeb2a0","Street observer","Kept the vendor’s gesture sharp while preserving the market around them."],
+  frame:["⌂","#e5c58b","Frame finder","Used a foreground arch to guide the eye toward the subject."],
+  perspective:["◇","#b1c4f2","Perspective guide","Used leading lines to point toward a centered vanishing point."],
+  light:["☀","#ffc475","Light seeker","Used golden-hour light and adjusted exposure to keep detail in the shot."],
+  night:["☾","#c6c0ff","Night photographer","Balanced aperture, shutter speed, and ISO to capture a cyclist at night."],
+  vertical:["▯","#bad486","Vertical storyteller","Used a portrait frame to show the height of the street."]
+};
+function badgeArt(lesson) {
+  const [icon,color]=badgeDesigns[lesson.id];
+  const art=document.createElement("div"),image=new Image(),emblem=document.createElement("span");
+  art.className="badge-art";
+  art.style.setProperty("--badge-color",color);
+  art.setAttribute("aria-hidden","true");
+  image.src="assets/"+lesson.id+".jpg";image.alt="";
+  emblem.className="badge-emblem";emblem.textContent=icon;
+  art.append(image,emblem);
+  return art;
+}
+function revealBadge(lesson,justEarned=false,milestone=false) {
+  const detail=$("badge-dialog"), [, ,name,description]=badgeDesigns[lesson.id];
+  $("badge-illustration").replaceChildren(badgeArt(lesson));
+  $("badge-kicker").textContent=(justEarned?"BADGE EARNED":"EARNED BADGE")+" · "+levels[lesson.level].name.toUpperCase();
+  $("badge-title").textContent=name;
+  $("badge-message").textContent=description;
+  $("badge-milestone").hidden=!milestone;
+  $("badge-milestone").textContent=milestone?"★ "+levels[lesson.level].badge+" milestone": "";
+  $("badge-keep").textContent=justEarned?"Keep practicing":"Close";
+  $("badge-collection-link").hidden=currentPage==="challenges";
+  if(!detail.open)detail.showModal();
+}
+$("badge-dialog").addEventListener("close",()=>{lastRender=0;scheduleRender();});
+for(const id of ["dismiss-badge","badge-keep"])$(id).addEventListener("click",()=>$("badge-dialog").close());
+$("badge-collection-link").addEventListener("click",()=>{
+  $("badge-dialog").close();
+  go("challenges");
+  requestAnimationFrame(()=>$("earned-title").focus());
+});
+function showEarnedBadges() {
+  const shelf=$("earned-badges"),earned=lessons.filter(completed);
+  shelf.replaceChildren();
+  shelf.hidden=earned.length===0;
+  $("empty-badges").hidden=earned.length>0;
+  $("badge-count").textContent=earned.length+" / "+lessons.length;
+  for(const lesson of earned) {
+    const name=badgeDesigns[lesson.id][2],label=document.createElement("span");
+    label.className="badge-card-name";label.textContent=name;
+    const card=action("",()=>revealBadge(lesson));
+    card.className="badge-card";
+    card.setAttribute("aria-label","View "+name+" badge");
+    card.append(badgeArt(lesson),label);
+    shelf.append(card);
+  }
+}
 function assessCapture(lesson,shot) {
   const feedback=$("checkpoint-result");
   feedback.hidden=false;
@@ -432,19 +503,24 @@ function assessCapture(lesson,shot) {
     const done=attempt.length===lesson.checks.length;
     feedback.classList.add("passed");
     if(done){
-      courseProgress={...courseProgress,...readCourseProgress(),[lesson.id]:{completed:true}};
+      courseProgress={...courseProgress,...readCourseProgress()};
+      const newlyEarned=!completed(lesson);
+      courseProgress[lesson.id]={completed:true};
+      const milestone=newlyEarned&&lessons.filter(item=>item.level===lesson.level).every(completed);
       let persisted=true;
       try{localStorage.setItem("CameraLab.course.v1",JSON.stringify(courseProgress));}
       catch{persisted=false;}
-      feedback.textContent=persisted?"Lesson complete. You earned the "+lesson.title+" badge.":"Lesson complete for this session. Browser storage could not save your badge.";
+      feedback.textContent=persisted ? (newlyEarned ? "Lesson complete. Badge earned." : "Lesson complete. You already earned this badge.") : "Lesson complete for this session. Browser storage could not save your badge.";
       updateProgress();
       $("advance-lesson").hidden=false;
+      if(newlyEarned)revealBadge(lesson,true,milestone);
+      if(currentPage==="challenges")showCoursePath();
     } else {
       feedback.textContent="Checkpoint passed. Next, "+lesson.checks[attempt.length].target.replace(/^[A-Z]/,character=>character.toLowerCase());
     }
     renderCheckpoints();
   }
-  feedback.scrollIntoView({block:"nearest"});
+  if(!$("badge-dialog").open)feedback.scrollIntoView({block:"nearest"});
 }
 function openLesson(lesson,navigate=true) {
   activeLesson=lesson;
@@ -477,6 +553,7 @@ function openLesson(lesson,navigate=true) {
   if(navigate)go("camera");
 }
 function showCoursePath() {
+  showEarnedBadges();
   const path=$("course-levels");
   path.replaceChildren();
   const next=lessons.find(lesson=>!completed(lesson));
@@ -527,7 +604,7 @@ $("close-view-guide").addEventListener("click",()=>{setGuide(false);$("show-view
 $("show-view-guide").addEventListener("click",()=>setGuide($("view-guide").hidden));
 $("close-dial-coach").addEventListener("click",()=>{$("dial-coach").hidden=true;});
 $("light-mode").addEventListener("change",event=>{
-  lightMode=event.target.value;setCompare(false);update();
+  lightMode=event.target.value;update();
   $("dial-iris").hidden=true;
   $("dial-coach-title").textContent=lightingModes[lightMode].name;
   const stops=lightingModes[lightMode].stops;
@@ -561,9 +638,8 @@ session=fetch(new URL("api/session",document.baseURI),{cache:"no-store"})
 for(const button of document.querySelectorAll("[data-page]"))button.addEventListener("click",()=>go(button.dataset.page));
 window.addEventListener("hashchange",showPage);
 $("location-form").addEventListener("submit",event=>{event.preventDefault();freeLocation=$("place").value;selectScene(freeLocation);});
-$("reset").addEventListener("click",()=>{setCompare(false);applyCameraSettings(selected.base);});
+$("reset").addEventListener("click",()=>applyCameraSettings(selected.base));
 $("capture").addEventListener("click",capture);
-$("compare").addEventListener("click",()=>setCompare(!compare));
 $("grid-toggle").addEventListener("click",()=>setGrid($("grid").hidden));
 $("frame-reset").addEventListener("click",resetFrame);
 $("ratio").addEventListener("change",updateFinder);
