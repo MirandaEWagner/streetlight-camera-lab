@@ -28,6 +28,7 @@ let activeVehicle,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").
 let panX=.5,panY=.5,drag,activeLesson,attempt=[],lessonRun=0,lightMode="natural";
 let courseProgress=readCourseProgress();
 const completed = lesson=>Boolean(courseProgress[lesson.id]?.completed);
+const courseComplete=()=>lessons.every(completed);
 let galleryUrls=[];
 const presetPlaces={"kyoto":"kyoto","kyoto, japan":"kyoto","lisbon":"lisbon","lisbon, portugal":"lisbon","new york":"new-york","new york, usa":"new-york"};
 const photoPath=id=>new URL("api/photos/"+encodeURIComponent(id),document.baseURI).href;
@@ -503,7 +504,7 @@ function updateProgress() {
   $("course-meter").value=count;
   $("course-count").textContent=count+" of "+lessons.length+" lessons complete";
   const next=lessons.find(lesson=>!completed(lesson));
-  $("next-lesson").textContent=next ? (activeLesson===next ? "Show setup tip" : "Continue course") : "View earned badges";
+  $("next-lesson").textContent=next ? (activeLesson===next ? "Show setup tip" : "Continue course") : "View completion screen";
   for(const option of $("lesson-select").querySelectorAll('option[data-lesson]')){
     const lesson=lessons.find(entry=>entry.id===option.value);
     option.textContent=(completed(lesson)?"✓ ":"")+lesson.title;
@@ -549,7 +550,7 @@ function badgeArt(lesson) {
   art.append(image,emblem);
   return art;
 }
-function revealBadge(lesson,justEarned=false,milestone=false) {
+function revealBadge(lesson,justEarned=false,milestone=false,courseFinished=false) {
   const detail=$("badge-dialog"), [, ,name,description]=badgeDesigns[lesson.id];
   $("badge-illustration").replaceChildren(badgeArt(lesson));
   $("badge-kicker").textContent=(justEarned?"BADGE EARNED":"EARNED BADGE")+" · "+levels[lesson.level].name.toUpperCase();
@@ -557,14 +558,27 @@ function revealBadge(lesson,justEarned=false,milestone=false) {
   $("badge-message").textContent=description;
   $("badge-milestone").hidden=!milestone;
   $("badge-milestone").textContent=milestone?"★ "+levels[lesson.level].badge+" milestone": "";
+  detail.dataset.courseFinished=String(courseFinished);
   $("badge-keep").textContent=justEarned?"Keep practicing":"Close";
-  $("badge-collection-link").hidden=currentPage==="challenges";
+  $("badge-keep").hidden=courseFinished;
+  $("badge-collection-link").textContent=courseFinished?"See completion screen":"View earned badges";
+  $("badge-collection-link").hidden=!courseFinished&&currentPage==="challenges";
   if(!detail.open)detail.showModal();
 }
-$("badge-dialog").addEventListener("close",()=>{lastRender=0;scheduleRender();});
+$("badge-dialog").addEventListener("close",()=>{
+  const detail=$("badge-dialog");
+  if(detail.dataset.courseFinished==="true"){
+    detail.dataset.courseFinished="false";
+    go("complete");
+    return;
+  }
+  lastRender=0;scheduleRender();
+});
 for(const id of ["dismiss-badge","badge-keep"])$(id).addEventListener("click",()=>$("badge-dialog").close());
 $("badge-collection-link").addEventListener("click",()=>{
-  $("badge-dialog").close();
+  const detail=$("badge-dialog"),courseFinished=detail.dataset.courseFinished==="true";
+  detail.close();
+  if(courseFinished)return;
   go("challenges");
   requestAnimationFrame(()=>$("earned-title").focus());
 });
@@ -609,7 +623,7 @@ function assessCapture(lesson,shot) {
       feedback.textContent=persisted ? (newlyEarned ? "Lesson complete. Badge earned." : "Lesson complete. You already earned this badge.") : "Lesson complete for this session. Browser storage could not save your badge.";
       updateProgress();
       $("advance-lesson").hidden=false;
-      if(newlyEarned)revealBadge(lesson,true,milestone);
+      if(newlyEarned)revealBadge(lesson,true,milestone,courseComplete());
       if(currentPage==="challenges")showCoursePath();
     } else {
       feedback.textContent="Checkpoint passed. Next, "+lesson.checks[attempt.length].target.replace(/^[A-Z]/,character=>character.toLowerCase());
@@ -665,6 +679,7 @@ function openLesson(lesson,navigate=true) {
   if(navigate)go("camera");
 }
 function showCoursePath() {
+  $("show-completion").hidden=!courseComplete();
   showEarnedBadges();
   const path=$("course-levels");
   path.replaceChildren();
@@ -706,7 +721,7 @@ for(const [index,level] of levels.entries()){
 $("lesson-select").addEventListener("change",event=>openLesson(lessons.find(lesson=>lesson.id===event.target.value)));
 function advanceCourse(){
   const next=lessons.find(lesson=>!completed(lesson));
-  if(!next){go("challenges");return;}
+  if(!next){go("complete");return;}
   if(next===activeLesson){setGuide(true);$("finder").scrollIntoView({block:"nearest"});return;}
   openLesson(next);
 }
@@ -727,17 +742,30 @@ function go(page) {
   if(location.hash==="#"+page)return;
   location.hash=page;window.scrollTo(0,0);
 }
+function showCompletion() {
+  $("completion-total").textContent=lessons.length;
+  const list=$("completion-levels");
+  list.replaceChildren(...levels.map(({name})=>{
+    const item=document.createElement("li");
+    item.textContent="✓ "+name;
+    return item;
+  }));
+  $("completion-title").focus({preventScroll:true});
+}
+$("completion-practice").addEventListener("click",()=>openLesson());
 function showPage() {
   const id=location.hash.slice(1);
-  currentPage=["camera","challenges","lab","library"].includes(id)?id:"camera";
+  currentPage=id==="complete"?(courseComplete()?"complete":"challenges"):
+    ["camera","challenges","lab","library"].includes(id)?id:"camera";
   for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==currentPage;
   for(const button of document.querySelectorAll("nav [data-page]")) {
-    if(button.dataset.page===currentPage)button.setAttribute("aria-current","page");
+    if(button.dataset.page===(currentPage==="complete"?"challenges":currentPage))button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   }
   if(currentPage==="library")loadGallery();
   if(currentPage==="lab")lab.refresh();
   if(currentPage==="challenges")showCoursePath();
+  if(currentPage==="complete")showCompletion();
   if(currentPage==="camera"){lastRender=0;scheduleRender();}
 }
 const lab=setupLab();

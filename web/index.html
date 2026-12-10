@@ -75,6 +75,7 @@
 </section>
 <section id="challenges" class="page" hidden aria-labelledby="challenge-title">
   <div class="intro"><div><div class="eyebrow">FIELD GUIDE</div><h1 id="challenge-title">Your learning path.</h1><p>Earn a badge for each completed lesson and a milestone badge for each level. Progress is saved in this browser.</p></div></div>
+  <button type="button" data-page="complete" id="show-completion" class="primary" hidden>View completion screen</button>
   <section class="badge-collection" aria-labelledby="earned-title">
     <div class="level-heading"><h2 id="earned-title" tabindex="-1">Earned badges</h2><span class="course-badge" id="badge-count">0 / 12</span></div>
     <p id="empty-badges">Finish a lesson’s photo checkpoints to earn your first badge.</p>
@@ -82,6 +83,24 @@
   </section>
   <div id="course-levels"></div>
   <p class="course-sources">Further reading <a href="https://www.krosephoto.com/wp-content/uploads/2019/02/Sweet-Clicks-Photography-Workbook.pdf" target="_blank" rel="noopener">Sweet Clicks Photography Workbook</a> and <a href="https://support.apple.com/guide/iphone/use-advanced-camera-tools-ipht182e41vsz41/ios" target="_blank" rel="noopener">Apple’s iPhone camera tools</a>.</p>
+</section>
+<section id="complete" class="page" hidden aria-labelledby="completion-title">
+  <div class="completion-card">
+    <div class="completion-art" aria-hidden="true">
+      <img src="assets/aperture.jpg" alt="" loading="lazy"><img src="assets/blur.jpg" alt="" loading="lazy"><img src="assets/vertical.jpg" alt="" loading="lazy">
+      <span class="completion-medal">★</span>
+    </div>
+    <div class="completion-copy">
+      <div class="eyebrow">CAMERALAB COURSE COMPLETE</div>
+      <h1 id="completion-title" tabindex="-1">Congratulations!</h1>
+      <p>You completed all <strong id="completion-total">12</strong> photography challenges. You’ve gone from adjusting one dial to choosing the settings and framing for a whole shot.</p>
+      <ul id="completion-levels" class="completion-levels" aria-label="Completed levels"></ul>
+      <div class="completion-actions">
+        <button type="button" class="primary" data-page="challenges">Review your badges</button>
+        <button type="button" id="completion-practice">Keep practicing</button>
+      </div>
+    </div>
+  </div>
 </section>
 <section id="lab" class="page" hidden aria-labelledby="lab-title">
   <div class="intro"><div><div class="eyebrow">EDIT AND REFLECT</div><h1 id="lab-title">Photo Lab.</h1><p>Edit a practice shot or bring your own image.</p></div><label class="primary upload-button">Upload image<input id="upload" type="file" accept="image/*"></label></div>
