@@ -1,18 +1,3 @@
-const challenges = [
-  {title:"Freeze the action",category:"Shutter speed",task:"Photograph a cyclist while it crosses the frame.",settings:[4,800,800],angle:"Frame side-on and leave room in front of the rider.",why:"Start at 1/800 s to keep the wheels and rider sharp."},
-  {title:"Let movement blur",category:"Shutter speed",task:"Make a sharp frame and a second frame with a visible motion trail.",settings:[11,15,100],angle:"Hold the frame steady and include a stationary curb or wall.",why:"Try 1/15 s. Close the aperture or lower ISO if highlights wash out."},
-  {title:"Find the light",category:"Exposure",task:"Place your subject where light separates it from the background.",settings:[4,250,200],angle:"Reframe until the brightest area lands near your subject. Try side light for texture.",why:"Start at ISO 200 and check whether the bright areas retain detail."},
-  {title:"Find a frame",category:"Composition",task:"Use a doorway, awning, or nearby building edge to frame your subject.",settings:[8,250,400],angle:"Keep the edges visible and leave space between them and the subject.",why:"Try f/8 to keep more of the foreground and background readable."},
-  {title:"Catch a candid moment",category:"People",task:"Tell a small story about a person and the street around them.",settings:[5.6,500,800],angle:"Frame at eye level. Keep one clue about where the person is going.",why:"Start at 1/500 s for a walking subject. Focus on the person."},
-  {title:"One-point perspective",category:"Composition",task:"Use the street edges to direct attention to a single vanishing point.",settings:[11,125,400],angle:"Aim down the street, keep the horizon level, and line up converging edges.",why:"Try f/11 to keep the leading lines and distance in focus."},
-  {title:"Rule of thirds",category:"Composition",task:"Place your subject close to one of the grid intersections.",settings:[5.6,250,400],angle:"Turn on the thirds grid and leave room on the side the subject is facing.",why:"Start at f/5.6 and check whether the surrounding details support the subject."},
-  {title:"Soften the background",category:"Aperture",task:"Make the subject stand out against a busy background.",settings:[2.8,250,200],angle:"Zoom in slightly and focus directly on the subject.",why:"Try f/2.8, then compare with f/8 at a similar exposure."},
-  {title:"Leave breathing room",category:"Composition",task:"Let open sky, pavement, or a plain wall fill much of the frame.",settings:[5.6,320,200],angle:"Place the subject low or off-center and check the corners for distractions.",why:"Use a fast enough shutter to keep the small subject distinct."},
-  {title:"Work with low light",category:"ISO",task:"Keep a moving subject sharp in a darker part of the scene.",settings:[2.8,500,1600],angle:"Put a lamp or bright window near the subject and keep glare out of the center.",why:"Try ISO 1600 with a wide aperture and compare the grain at ISO 400."},
-  {title:"Build depth",category:"Composition",task:"Include a foreground edge, a subject in the middle, and a distant background.",settings:[8,200,400],angle:"Shift sideways to keep all three layers visible.",why:"Start at f/8 and focus on the middle layer."},
-  {title:"Try a vertical frame",category:"Composition",task:"Use a portrait crop to emphasize the height of the street.",settings:[8,250,400],angle:"Switch to 3:4 and try a lower frame position to show the street rising.",why:"Try f/8 for a clearly defined subject and nearby architecture."}
-];
-
 function paintStreet(ctx, place, width, height) {
   let state = 2166136261;
   for (const c of place.normalize("NFKC").toLowerCase()) state = Math.imul(state ^ c.codePointAt(0),16777619);

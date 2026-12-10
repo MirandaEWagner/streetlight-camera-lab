@@ -1,0 +1,122 @@
+const lightingModes = {
+  natural:{name:"Scene original",stops:0,red:1,blue:1,contrast:1},
+  sunny:{name:"Sunny day",stops:.75,red:1.08,blue:.92,contrast:1.15},
+  cloudy:{name:"Overcast day",stops:-.65,red:.95,blue:1.08,contrast:.91},
+  golden:{name:"Golden hour",stops:-.6,red:1.21,blue:.73,contrast:1.07},
+  night:{name:"Night",stops:-2.35,red:.72,blue:1.26,contrast:1.08}
+};
+const levels = [
+  {name:"Beginner",badge:"Camera basics",description:"Learn what each camera control changes, then make a simple composition."},
+  {name:"Intermediate",badge:"Field skills",description:"Put the controls to work with moving subjects, focus, and framing."},
+  {name:"Expert",badge:"Manual photographer",description:"Balance light, sharpness, and composition in the same shot."}
+];
+const lessons = [
+  {
+    id:"aperture",level:0,title:"Open the aperture",skill:"Aperture",
+    city:"Amsterdam, Netherlands",scene:"Flower market",base:[5.6,250,400],subject:[.54,.51],
+    concept:"Aperture is the size of the opening in the lens. A lower f-number opens the lens wider. It lets in more light and leaves a thinner band of sharp focus.",
+    setup:"Keep the tulips near the center and keep focus on them. Leave shutter speed and ISO alone. Watch the storefront as you change the aperture.",
+    checks:[
+      {target:"Make a wide-aperture shot at f/2.8 or wider.",test:s=>s.a<=2.8&&s.visible&&s.focused,retry:"Set Aperture to f/2.8 or a smaller number. Keep the tulips in frame and focus on them."},
+      {target:"Make a narrow-aperture shot at f/8 or narrower with the same framing and light.",test:(s,p)=>s.a>=8&&sameSetup(s,p)&&s.focused&&s.speed===p.speed&&s.iso===p.iso,retry:"Use f/8 or a higher number. Match the frame, light, focus, shutter speed, and ISO of your first photo."}
+    ]
+  },
+  {
+    id:"freeze",level:0,title:"Freeze the action",skill:"Shutter speed",
+    city:"New York, USA",scene:"Crosswalk",base:[5.6,250,200],subject:[.42,.63],moving:true,
+    concept:"Shutter speed controls how long the camera collects light. A shorter exposure freezes motion more clearly and captures less light.",
+    setup:"Keep the taxi in view. Frame it side-on and leave space in front of it.",
+    checks:[{target:"Keep the taxi in frame and shoot at 1/500 s or faster.",test:s=>s.speed>=500&&s.visible,retry:"Move Shutter speed toward Faster until it reads 1/500 s or faster. Keep the taxi in the frame."}]
+  },
+  {
+    id:"iso",level:0,title:"See what ISO changes",skill:"ISO",
+    city:"Taipei, Taiwan",scene:"Scooter after dusk",base:[5.6,125,400],subject:[.52,.64],
+    concept:"ISO controls how the camera amplifies the recorded signal. Higher ISO makes the result brighter and usually makes noise easier to see, especially in shadows.",
+    setup:"Keep the scooter and dark shutters in view. Leave aperture and shutter speed steady so you can compare just ISO.",
+    checks:[
+      {target:"Take a low-ISO reference at ISO 200 or lower.",test:s=>s.iso<=200&&s.visible,retry:"Move ISO toward Less grain until it reads 200 or lower. Keep the scooter visible."},
+      {target:"Take a shot at ISO 1600 or higher, changing only ISO.",test:(s,p)=>s.iso>=1600&&sameSetup(s,p)&&s.a===p.a&&s.speed===p.speed,retry:"Use ISO 1600 or higher. Match the first shot’s aperture, shutter speed, framing, and lighting."}
+    ]
+  },
+  {
+    id:"thirds",level:0,title:"Use the rule of thirds",skill:"Composition grid",
+    city:"Lisbon, Portugal",scene:"Waterfront promenade",base:[5.6,250,400],subject:[.51,.61],
+    concept:"A thirds grid divides the frame into nine rectangles. Placing a subject near an intersection gives it space and a clear position.",
+    setup:"Turn on Grid. Zoom to about 1.5×, then drag the scene until the person is near a grid crossing. You can also use the arrow keys.",
+    checks:[{target:"Turn on the grid and place the person near a thirds intersection.",test:s=>s.grid&&nearThirds(s),retry:"Turn on Grid. Zoom in, then pan so the person sits near a vertical and horizontal grid crossing."}]
+  },
+  {
+    id:"blur",level:1,title:"Let movement blur",skill:"Slow shutter",
+    city:"Lisbon, Portugal",scene:"Afternoon tram",base:[5.6,250,400],subject:[.54,.61],moving:true,
+    concept:"A moving subject travels farther while the shutter is open. A slower exposure creates a motion trail while still parts of the scene stay sharp.",
+    setup:"Keep the curb and tram in the same frame. Try f/4, 1/500 s, ISO 800 first. Then try f/11, 1/15 s, ISO 200 for a similar brightness.",
+    checks:[
+      {target:"Capture a sharp tram at 1/500 s or faster.",test:s=>s.speed>=500&&s.visible,retry:"Use 1/500 s or faster, with the tram clearly in the frame."},
+      {target:"Capture a trail at 1/30 s or slower with similar brightness.",test:(s,p)=>s.speed<=30&&sameSetup(s,p)&&Math.abs(s.ev-p.ev)<=1.5,retry:"Use 1/30 s or slower and match your first frame. Narrow the aperture or lower ISO until the meter is within 1.5 EV of the first shot."}
+    ]
+  },
+  {
+    id:"focus",level:1,title:"Choose the focus point",skill:"Focus and depth",
+    city:"Melbourne, Australia",scene:"Sidewalk café",base:[5.6,250,400],subject:[.49,.61],
+    concept:"Focus determines where the sharpest part of the image sits. A wide aperture makes the difference between that spot and the background easier to see.",
+    setup:"Keep the café patron in the frame. Open to f/4 or wider, then tap the person in the viewfinder. You can also use the Focus button to select Subject.",
+    checks:[{target:"Focus on the person and capture at f/4 or wider.",test:s=>s.focused&&s.visible&&s.a<=4,retry:"Choose f/4 or lower and move focus onto the café patron. Keep the person in view."}]
+  },
+  {
+    id:"candid",level:1,title:"Catch a candid moment",skill:"Story and timing",
+    city:"Mexico City, Mexico",scene:"Morning market",base:[5.6,250,400],subject:[.56,.52],moving:true,
+    concept:"A candid tells a story through action and context. The shutter needs to be quick enough to preserve a gesture.",
+    setup:"Keep the vendor and some produce visible. Frame at eye level and leave room for the direction of the gesture.",
+    checks:[{target:"Focus on the vendor and use 1/500 s or faster while leaving surrounding context.",test:s=>s.speed>=500&&s.focused&&s.visible&&s.zoom<=1.8,retry:"Use 1/500 s or faster, focus on the vendor, and zoom out to 1.8× or less so the market stays in frame."}]
+  },
+  {
+    id:"frame",level:1,title:"Find a frame within a frame",skill:"Foreground and depth",
+    city:"Seville, Spain",scene:"Stone arch",base:[5.6,250,400],subject:[.50,.71],
+    concept:"A doorway or arch can guide the eye toward a subject. A narrower aperture makes more of that foreground structure readable.",
+    setup:"Keep both sides of the stone arch and the person beyond it. Use the wide or classic frame and leave room along the edges.",
+    checks:[{target:"Keep both sides of the arch in frame and take the shot at f/8 or narrower.",test:s=>s.a>=8&&s.visible&&s.crop.x/960<=.21&&(s.crop.x+s.crop.w)/960>=.79,retry:"Use f/8 or higher. Zoom out or pan so the arch spans the shot and both stone sides remain visible."}]
+  },
+  {
+    id:"perspective",level:2,title:"Line up a vanishing point",skill:"One-point perspective",
+    city:"Paris, France",scene:"Straight avenue",base:[5.6,250,400],subject:[.50,.56],
+    concept:"Parallel lines can appear to meet at a vanishing point. Keeping it near the center makes a symmetrical street feel more deliberate.",
+    setup:"A sidewalk or the cornice can guide your eye. Center where the lines meet, keep the grid visible, and try f/8 or f/11.",
+    checks:[{target:"Center the vanishing point, turn on the grid, and use f/8 or narrower.",test:s=>s.grid&&Math.abs(s.x-.5)<.11&&Math.abs(s.y-.5)<.13&&s.a>=8,retry:"Turn on Grid and pan until the converging lines meet near the center. Use f/8 or higher."}]
+  },
+  {
+    id:"light",level:2,title:"Find the light",skill:"Light and exposure",
+    city:"Copenhagen, Denmark",scene:"Side-lit corner",base:[5.6,250,400],subject:[.50,.62],
+    concept:"The direction and quality of light shape a subject. Side lighting reveals texture, and a meter gives you a starting point for keeping detail in highlights and shadows.",
+    setup:"Switch Lighting to Golden hour. Keep the person in the patch of light and adjust exposure until the meter is close to zero.",
+    checks:[{target:"Use Golden hour light, keep the subject in view, and expose within ±0.7 EV.",test:s=>s.light==="golden"&&s.visible&&Math.abs(s.ev)<=.7,retry:"Choose Golden hour and keep the person in frame. Use aperture, shutter, or ISO to bring the meter between −0.7 and +0.7 EV."}]
+  },
+  {
+    id:"night",level:2,title:"Keep motion sharp at night",skill:"Exposure triangle",
+    city:"Kyoto, Japan",scene:"Lantern alley",base:[5.6,125,400],subject:[.53,.65],moving:true,
+    concept:"In low light, a fast shutter still freezes motion, but it captures less light. A wide aperture and a higher ISO help you keep enough brightness.",
+    setup:"Choose Night, frame the cyclist next to the lanterns, and try f/2.8, 1/500 s, ISO 2000. Check the meter before you shoot.",
+    checks:[{target:"In Night light, use 1/500 s or faster, f/4 or wider, and stay within ±1 EV.",test:s=>s.light==="night"&&s.speed>=500&&s.a<=4&&Math.abs(s.ev)<=1&&s.visible&&s.focused,retry:"Choose Night, focus on the cyclist, and try f/2.8, 1/500 s, and ISO 2000. Keep the meter within 1 EV of zero."}]
+  },
+  {
+    id:"vertical",level:2,title:"Build a vertical story",skill:"Framing and exposure",
+    city:"Valparaíso, Chile",scene:"Hillside stairway",base:[5.6,250,400],subject:[.60,.85],
+    concept:"A portrait frame emphasizes height and depth. An off-center subject can provide scale while keeping the viewer’s eye moving through the scene.",
+    setup:"Choose Portrait 3:4, zoom a little, and pan so the person sits in the lower half with room above them. Use f/8 for context.",
+    checks:[{target:"Capture a portrait frame with the subject low, f/8 or narrower, and exposure within ±1 EV.",test:s=>s.ratio==="3:4"&&s.visible&&s.y>=.56&&s.y<=.82&&s.a>=8&&Math.abs(s.ev)<=1,retry:"Choose Portrait 3:4 and place the person in the lower third. Set f/8 or higher, then recover brightness with shutter speed or ISO."}]
+  }
+];
+
+function sameSetup(shot,reference) {
+  return reference && shot.ratio===reference.ratio && shot.light===reference.light &&
+    ["x","y","w","h"].every(key=>Math.abs(shot.crop[key]-reference.crop[key])<12);
+}
+function nearThirds({x,y}) {
+  const distance=n=>Math.min(Math.abs(n-1/3),Math.abs(n-2/3));
+  return distance(x)<.105 && distance(y)<.105;
+}
+function readCourseProgress() {
+  try {
+    const value=JSON.parse(localStorage.getItem("CameraLab.course.v1"));
+    return value && typeof value==="object" && !Array.isArray(value)?value:{};
+  } catch {return {};}
+}

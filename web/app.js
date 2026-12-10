@@ -24,12 +24,16 @@ const linear=Float64Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/
 let sceneId="kyoto",selected=scenes.kyoto,focus=[...selected.subject],focusMode=0;
 let ready=false,saving=false,frame=0,imageVersion=0,currentPage="",galleryVersion=0,noticeTimer;
 let compare=false,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").matches,clock=1600,lastRender=0;
-let panX=.5,panY=.5,drag,activeChallenge;
+let panX=.5,panY=.5,drag,activeLesson,attempt=[],lessonRun=0,lightMode="natural";
+let courseProgress=readCourseProgress();
+const completed = lesson=>Boolean(courseProgress[lesson.id]?.completed);
 let galleryUrls=[];
 const presetPlaces={"kyoto":"kyoto","kyoto, japan":"kyoto","lisbon":"lisbon","lisbon, portugal":"lisbon","new york":"new-york","new york, usa":"new-york"};
 const photoPath=id=>new URL("api/photos/"+encodeURIComponent(id),document.baseURI).href;
 const photosEndpoint=new URL("api/photos",document.baseURI).href;
 let session=Promise.resolve(false);
+const dialIcons=["ƒ","◷","ISO"];
+const dialNames=["Lens aperture","Shutter speed","ISO"];
 const sliders = settings.map((setting, index) => {
   const row = document.createElement("div");
   row.className = "setting";
@@ -39,7 +43,11 @@ const sliders = settings.map((setting, index) => {
   input.id = "setting-" + index;
   input.max = setting.values.length - 1;
   label.htmlFor = input.id;
-  label.textContent = setting.label;
+  const icon=document.createElement("span");
+  icon.className="dial-icon";
+  icon.setAttribute("aria-hidden","true");
+  icon.textContent=dialIcons[index];
+  label.append(icon,setting.label);
   output.htmlFor = input.id;
   tip.id = "tip-" + index;
   tip.textContent = setting.tip;
@@ -54,7 +62,11 @@ const sliders = settings.map((setting, index) => {
   min.textContent = setting.min;
   max.textContent = setting.max;
   $("sliders").append(row);
-  input.addEventListener("input", update);
+  input.addEventListener("input", () => {
+    setCompare(false);
+    update();
+    showDialCoach(index);
+  });
   return {input,output};
 });
 
@@ -64,7 +76,7 @@ function values() {
 function exposure([aperture,shutter,iso]) {
   const [a, denominator, i] = selected.base;
   const s = 1 / denominator;
-  return Math.log2((a/aperture)**2 * (shutter/s) * (iso/i));
+  return Math.log2((a/aperture)**2 * (shutter/s) * (iso/i)) + lightingModes[lightMode].stops;
 }
 function update() {
   const current = values();
@@ -95,6 +107,13 @@ function blurred(radius, horizontal) {
   const ctx = layer.getContext("2d");
   ctx.clearRect(0,0,width,height);
   ctx.drawImage(base,0,0);
+  if(!horizontal && "filter" in ctx) {
+    ctx.save();
+    ctx.filter="blur("+radius+"px)";
+    ctx.drawImage(base,0,0);
+    ctx.restore();
+    return ctx;
+  }
   const samples = 8;
   ctx.save();
   for (let i = 0; i < samples; i++) {
@@ -148,13 +167,13 @@ function drawEffects() {
   const movingSubject=subjectPoint(), target=focusMode===0?movingSubject:focus;
   surface.drawImage(base,0,0);
   if (!compare) {
-    const blur=Math.max(0,10-Math.log2(aperture/1.4)*2.65);
+    const blur=Math.max(0,11-Math.log2(aperture/1.4)*3.2);
     if(blur>.5) {
       const ctx=blurred(blur,false);
       softMask(ctx,target,width*.48,height*.52,false);
       surface.drawImage(layer,0,0);
     }
-    if(sceneId!=="generated") {
+    if(sceneId!=="generated"&&selected.moving!==false) {
       const movement=Math.min(35,shutter*170);
       if(movement>.65) {
         const ctx=blurred(movement,true);
@@ -175,18 +194,19 @@ function drawEffects() {
     surface.globalAlpha=1;
   }
   if(compare)return;
-  const gain=2**exposure(current);
-  const lut=linear.map(value=>{
-    const scaled=value*gain;
-    return scaled<=.0031308?scaled*3294.6:255*(1.055*scaled**(1/2.4)-.055);
-  });
+  const gain=2**exposure(current), light=lightingModes[lightMode];
+  const [red,green,blue]=[light.red,1,light.blue].map(channel=>linear.map(value=>{
+    const scaled=Math.max(0,value*gain*channel);
+    const encoded=scaled<=.0031308?scaled*3294.6:255*(1.055*scaled**(1/2.4)-.055);
+    return (encoded-128)*light.contrast+128;
+  }));
   const grain=.65+Math.log2(iso/100)**2*.83;
   const photo=surface.getImageData(0,0,width,height);
   for(let i=0,j=0;i<photo.data.length;i+=4,j++) {
     const value=noise[j]*grain*(1-.45*photo.data[i+1]/255);
-    photo.data[i]=lut[photo.data[i]]+value;
-    photo.data[i+1]=lut[photo.data[i+1]]+value;
-    photo.data[i+2]=lut[photo.data[i+2]]+value;
+    photo.data[i]=red[photo.data[i]]+value;
+    photo.data[i+1]=green[photo.data[i+1]]+value;
+    photo.data[i+2]=blue[photo.data[i+2]]+value;
   }
   surface.putImageData(photo,0,0);
 }
@@ -232,16 +252,17 @@ function panBy(dx,dy) {
   scheduleRender();
 }
 function motionLabel() { $("motion").textContent=motionPlaying?"Pause motion":"Play motion"; }
-function selectScene(locationName,subjectType) {
+function selectScene(locationName,subjectType,lesson) {
   const normalized=locationName.trim().replace(/\s+/g," ");
   if(!normalized){$("place").focus();return;}
   const key=normalized.toLowerCase();
   const preset=Object.hasOwn(presetPlaces,key)?presetPlaces[key]:undefined;
-  const id=!subjectType&&Object.hasOwn(scenes,preset)?preset:"generated";
+  const id=lesson ? lesson.id : (!subjectType&&Object.hasOwn(scenes,preset)?preset:"generated");
   sceneId=id;
   const version=++imageVersion;
   ready=false;$("capture").disabled=true;
-  lastRender=0;clock=1600;selected=scenes[id] || {
+  lastRender=0;clock=1600;
+  selected=lesson ? {city:lesson.city,title:lesson.scene,light:lesson.skill,base:lesson.base,subject:lesson.subject,moving:!!lesson.moving,lesson:true} : scenes[id] || {
     city:normalized,base:[5.6,250,400],...paintStreet(base.getContext("2d"),normalized,width,height)
   };
   if(subjectType==="walker"){selected.walker=true;selected.light="Illustrated street · Walking subject";}
@@ -274,7 +295,8 @@ function notify(message) {
 async function capture() {
   if(!ready||saving)return;
   saving=true;$("capture").disabled=true;
-  const scene=sceneId,place=selected.city,notes=$("image-settings").textContent, challenge=challenges[activeChallenge]?.title || "";
+  const lesson=activeLesson, run=lessonRun, captured=lesson ? captureState() : null;
+  const scene=selected.lesson?"generated":sceneId,place=selected.city,notes=$("image-settings").textContent,challenge=lesson?.title || "";
   try {
     setCompare(false);render();
     const blob=await jpeg(canvas);
@@ -287,7 +309,8 @@ async function capture() {
     const finder=$("finder");
     finder.classList.remove("flash");void finder.offsetWidth;finder.classList.add("flash");
     if(currentPage==="library")loadGallery();
-    notify("Photo saved in "+place+".");
+    if (lesson && lessonRun===run) assessCapture(lesson,captured);
+    else notify("Photo saved in "+place+".");
   } catch(error) {notify(error.message || "Could not save the photo.");}
   finally {saving=false;$("capture").disabled=!ready;}
 }
@@ -339,33 +362,178 @@ async function loadGallery() {
     folder.append(heading,gallery);folders.append(folder);
   }
 }
-function showChallenge(index,launch=false) {
-  if(launch)activeChallenge=index;
-  const challenge=challenges[index];
-  $("coach-title").textContent=challenge.title;
-  $("coach-text").textContent=challenge.task+" "+challenge.angle;
-  if(!launch)return;
-  if(index===4&&!selected.walker)selectScene(selected.city,"walker");
-  if((index===0||index===1||index===9)&&(sceneId!=="generated"||selected.walker))selectScene(selected.city,"rider");
-  setCompare(false);applyCameraSettings(challenge.settings);
-  if(index===5||index===6)setGrid(true);
-  if(index===11){$("ratio").value="3:4";updateFinder();}
-  go("camera");
+function showDialCoach(index) {
+  const [a,s,iso]=values();
+  const speed=Math.round(1/s);
+  const advice=[
+    a<=4 ? "The lens opening is wider. More light enters, and the background softens around your focus point." : a>=8 ? "The lens opening is narrower. Less light enters, and more of the scene looks sharp." : "This middle aperture gives some background separation. Compare it with f/2.8 and f/8.",
+    speed>=500 ? "A short exposure freezes action, but gives the sensor less time to collect light." : speed<=30 ? "A longer exposure brightens the image. Look for a trail around the moving subject." : "This middle shutter speed can keep a still scene sharp. Try a faster shutter for moving people.",
+    iso>=1250 ? "The signal is more amplified. The image gets brighter, and grain is easier to see in darker areas." : "Less amplification keeps grain subtle. Open the aperture or slow the shutter if the scene is too dark."
+  ];
+  $("dial-coach-title").textContent=dialNames[index]+" · "+settings[index].format([a,s,iso][index]);
+  $("dial-coach-text").textContent=advice[index];
+  const iris=$("dial-iris");
+  iris.hidden=index!==0;
+  iris.style.setProperty("--iris-size",Math.round(9+39*Math.min(1,1.4/a)**.7)+"px");
+  $("dial-coach").hidden=false;
 }
-for(const [index,challenge] of challenges.entries()) {
-  const card=document.createElement("article"),category=document.createElement("span"),title=document.createElement("h2");
-  const task=document.createElement("p"),settings=document.createElement("p"),angle=document.createElement("p");
-  card.className="section-panel challenge-card";
-  category.className="eyebrow";category.textContent=challenge.category;
-  title.textContent=challenge.title;task.textContent=challenge.task;
-  const [a,s,i]=challenge.settings;
-  settings.className="starting-settings";settings.textContent="f/"+a+" · 1/"+s+" s · ISO "+i;
-  const technique=document.createElement("p");technique.textContent=challenge.why;
-  angle.textContent=challenge.angle;
-  card.append(category,title,task,settings,technique,angle,action("Start challenge",()=>showChallenge(index,true)));
-  card.lastChild.setAttribute("aria-label","Start challenge: "+challenge.title);
-  $("challenge-cards").append(card);
+function setGuide(state) {
+  $("view-guide").hidden=!state;
+  $("show-view-guide").setAttribute("aria-pressed",String(state));
 }
+function captureState() {
+  const crop=viewport(), subject=subjectPoint(), focusedAt=focusMode===0?subject:focus;
+  const x=(subject[0]*width-crop.x)/crop.w,y=(subject[1]*height-crop.y)/crop.h;
+  const [a,shutter,iso]=values();
+  return {
+    a,speed:Math.round(1/shutter),iso,ev:exposure(values()),x,y,crop,
+    ratio:$("ratio").value,zoom:Number($("zoom").value),light:lightMode,grid:!$("grid").hidden,
+    visible:x>.09&&x<.91&&y>.1&&y<.9,
+    focused:Math.hypot(focusedAt[0]-subject[0],focusedAt[1]-subject[1])<.12
+  };
+}
+function updateProgress() {
+  const count=lessons.filter(completed).length;
+  $("course-meter").value=count;
+  $("course-count").textContent=count+" of "+lessons.length+" lessons complete";
+  const next=lessons.find(lesson=>!completed(lesson));
+  $("next-lesson").textContent=next ? (activeLesson===next ? "Show setup tip" : "Continue course") : "View earned badges";
+  for(const option of $("lesson-select").querySelectorAll('option[data-lesson]')){
+    const lesson=lessons.find(entry=>entry.id===option.value);
+    option.textContent=(completed(lesson)?"✓ ":"")+lesson.title;
+  }
+}
+function renderCheckpoints() {
+  const list=$("checkpoints");
+  list.replaceChildren();
+  if(!activeLesson)return;
+  activeLesson.checks.forEach(({target},index)=>{
+    const item=document.createElement("li"),status=document.createElement("span");
+    const done=index<attempt.length;
+    status.className="check-status";
+    status.textContent=done?"✓ Done":index===attempt.length?"Current":"Upcoming";
+    item.classList.toggle("done",done);
+    item.append(status,document.createTextNode(target));
+    list.append(item);
+  });
+  $("lesson-badge").hidden=!completed(activeLesson);
+}
+function assessCapture(lesson,shot) {
+  const feedback=$("checkpoint-result");
+  feedback.hidden=false;
+  feedback.className="checkpoint-result";
+  const checkpoint=lesson.checks[attempt.length];
+  if(!checkpoint) {feedback.textContent="Photo saved. You’ve already met all the checkpoints in this run.";return;}
+  if(!checkpoint.test(shot,attempt[0])){
+    feedback.classList.add("retry");
+    feedback.textContent="Photo saved. Try again. "+checkpoint.retry;
+  } else {
+    attempt.push(shot);
+    const done=attempt.length===lesson.checks.length;
+    feedback.classList.add("passed");
+    if(done){
+      courseProgress={...courseProgress,...readCourseProgress(),[lesson.id]:{completed:true}};
+      let persisted=true;
+      try{localStorage.setItem("CameraLab.course.v1",JSON.stringify(courseProgress));}
+      catch{persisted=false;}
+      feedback.textContent=persisted?"Lesson complete. You earned the "+lesson.title+" badge.":"Lesson complete for this session. Browser storage could not save your badge.";
+      updateProgress();
+      $("advance-lesson").hidden=false;
+    } else {
+      feedback.textContent="Checkpoint passed. Next, "+lesson.checks[attempt.length].target.replace(/^[A-Z]/,character=>character.toLowerCase());
+    }
+    renderCheckpoints();
+  }
+  feedback.scrollIntoView({block:"nearest"});
+}
+function openLesson(lesson,navigate=true) {
+  activeLesson=lesson;
+  lessonRun++;
+  attempt=[];
+  lightMode="natural";
+  $("light-mode").value=lightMode;
+  $("lesson-select").value=lesson?.id || "";
+  $("location-form").hidden=Boolean(lesson);
+  $("lesson-coach").hidden=!lesson;
+  $("show-view-guide").hidden=!lesson;
+  $("checkpoint-result").hidden=true;
+  $("advance-lesson").hidden=true;
+  $("dial-coach").hidden=true;
+  setGrid(false);
+  setGuide(Boolean(lesson));
+  if(lesson) {
+    $("lesson-level").textContent=levels[lesson.level].name+" · "+lesson.skill;
+    $("coach-title").textContent=lesson.title;
+    $("coach-text").textContent=lesson.concept;
+    $("view-guide-text").textContent=lesson.setup;
+    selectScene(lesson.city,undefined,lesson);
+    renderCheckpoints();
+    const dialIndex={Aperture:0,"Shutter speed":1,ISO:2,"Slow shutter":1}[lesson.skill];
+    if(dialIndex!==undefined)showDialCoach(dialIndex);
+  } else {
+    selectScene(freeLocation);
+  }
+  updateProgress();
+  if(navigate)go("camera");
+}
+function showCoursePath() {
+  const path=$("course-levels");
+  path.replaceChildren();
+  const next=lessons.find(lesson=>!completed(lesson));
+  for(const [index,level] of levels.entries()){
+    const group=lessons.filter(lesson=>lesson.level===index),passed=group.filter(completed).length;
+    const section=document.createElement("section"),heading=document.createElement("div"),title=document.createElement("h2");
+    const detail=document.createElement("p"),badge=document.createElement("span"),cards=document.createElement("div");
+    section.className="course-level";heading.className="level-heading";cards.className="challenge-cards";
+    title.textContent=level.name;detail.textContent=level.description;
+    badge.className="course-badge";badge.classList.toggle("earned",passed===group.length);
+    badge.textContent=passed===group.length?"★ "+level.badge:passed+" / "+group.length+" complete";
+    heading.append(title,badge);section.append(heading,detail,cards);
+    for(const lesson of group){
+      const card=document.createElement("article"),image=new Image(),copy=document.createElement("div");
+      const status=document.createElement("span"), name=document.createElement("h3"),description=document.createElement("p");
+      card.className="section-panel challenge-card";copy.className="challenge-copy";
+      image.alt="";image.loading="lazy";image.src="assets/"+lesson.id+".jpg";
+      status.className="course-badge";
+      status.classList.toggle("earned",completed(lesson));
+      status.textContent=completed(lesson)?"✓ Badge earned":lesson===next?"Up next":"Not completed";
+      name.textContent=lesson.title;
+      description.textContent=lesson.concept;
+      const start=action(completed(lesson)?"Practice again":"Start lesson",()=>openLesson(lesson));
+      start.setAttribute("aria-label",(completed(lesson)?"Practice again: ":"Start lesson: ")+lesson.title);
+      copy.append(status,name,description,start);card.append(image,copy);cards.append(card);
+    }
+    path.append(section);
+  }
+}
+let freeLocation=scenes.kyoto.city;
+for(const [index,level] of levels.entries()){
+  const group=document.createElement("optgroup");group.label=level.name;
+  for(const lesson of lessons.filter(item=>item.level===index)){
+    const option=new Option(lesson.title,lesson.id);option.dataset.lesson="true";group.append(option);
+  }
+  $("lesson-select").append(group);
+}
+$("lesson-select").addEventListener("change",event=>openLesson(lessons.find(lesson=>lesson.id===event.target.value)));
+function advanceCourse(){
+  const next=lessons.find(lesson=>!completed(lesson));
+  if(!next){go("challenges");return;}
+  if(next===activeLesson){setGuide(true);$("finder").scrollIntoView({block:"nearest"});return;}
+  openLesson(next);
+}
+$("next-lesson").addEventListener("click",advanceCourse);
+$("advance-lesson").addEventListener("click",()=>{advanceCourse();window.scrollTo(0,0);});
+$("close-view-guide").addEventListener("click",()=>{setGuide(false);$("show-view-guide").focus();});
+$("show-view-guide").addEventListener("click",()=>setGuide($("view-guide").hidden));
+$("close-dial-coach").addEventListener("click",()=>{$("dial-coach").hidden=true;});
+$("light-mode").addEventListener("change",event=>{
+  lightMode=event.target.value;setCompare(false);update();
+  $("dial-iris").hidden=true;
+  $("dial-coach-title").textContent=lightingModes[lightMode].name;
+  const stops=lightingModes[lightMode].stops;
+  $("dial-coach-text").textContent=stops===0?"The scene is back to its original lighting. This is your reference for the exposure meter.":stops>0?"The scene has more light. Use a faster shutter, a narrower aperture, or lower ISO if highlights look too bright.":"The scene is darker. Try a wider aperture, a slower shutter, or higher ISO to maintain brightness.";
+  $("dial-coach").hidden=false;
+});
 function go(page) {
   if(location.hash==="#"+page)return;
   location.hash=page;window.scrollTo(0,0);
@@ -380,6 +548,7 @@ function showPage() {
   }
   if(currentPage==="library")loadGallery();
   if(currentPage==="lab")lab.refresh();
+  if(currentPage==="challenges")showCoursePath();
   if(currentPage==="camera"){lastRender=0;scheduleRender();}
 }
 const lab=setupLab();
@@ -391,7 +560,7 @@ session=fetch(new URL("api/session",document.baseURI),{cache:"no-store"})
   }).catch(()=>false);
 for(const button of document.querySelectorAll("[data-page]"))button.addEventListener("click",()=>go(button.dataset.page));
 window.addEventListener("hashchange",showPage);
-$("location-form").addEventListener("submit",event=>{event.preventDefault();selectScene($("place").value);});
+$("location-form").addEventListener("submit",event=>{event.preventDefault();freeLocation=$("place").value;selectScene(freeLocation);});
 $("reset").addEventListener("click",()=>{setCompare(false);applyCameraSettings(selected.base);});
 $("capture").addEventListener("click",capture);
 $("compare").addEventListener("click",()=>setCompare(!compare));
@@ -430,6 +599,6 @@ canvas.addEventListener("keydown",event=>{
   if(!Object.hasOwn(directions,event.key))return;
   event.preventDefault();panBy(...directions[event.key]);
 });
-showChallenge(0);
-selectScene(scenes.kyoto.city);
+const initialLesson=lessons.find(lesson=>!completed(lesson))||lessons[0];
+openLesson(initialLesson,false);
 showPage();
