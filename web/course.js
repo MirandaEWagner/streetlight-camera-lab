@@ -49,10 +49,10 @@ const lessons = [
     id:"blur",level:1,title:"Let movement blur",skill:"Slow shutter",
     city:"Lisbon, Portugal",scene:"Afternoon tram",base:[5.6,250,400],subject:[.54,.61],moving:true,
     concept:"A moving subject travels farther while the shutter is open. A slower exposure creates a motion trail while still parts of the scene stay sharp.",
-    setup:"Keep the curb and tram in the same frame. Try f/4, 1/500 s, ISO 800 first. Then try f/11, 1/15 s, ISO 200 for a similar brightness.",
+    setup:"Watch the tram follow the rails. Keep the camera frame steady and take both shots while the tram is visible. Try f/4, 1/500 s, ISO 800 first, then f/11, 1/15 s, ISO 200.",
     checks:[
       {target:"Capture a sharp tram at 1/500 s or faster.",test:s=>s.speed>=500&&s.visible,retry:"Use 1/500 s or faster, with the tram clearly in the frame."},
-      {target:"Capture a trail at 1/30 s or slower with similar brightness.",test:(s,p)=>s.speed<=30&&sameSetup(s,p)&&Math.abs(s.ev-p.ev)<=1.5,retry:"Use 1/30 s or slower and match your first frame. Narrow the aperture or lower ISO until the meter is within 1.5 EV of the first shot."}
+      {target:"Capture the moving tram at 1/30 s or slower with similar brightness.",test:(s,p)=>s.visible&&s.speed<=30&&sameSetup(s,p)&&Math.abs(s.ev-p.ev)<=1.5,retry:"Wait for the tram to enter the frame. Use 1/30 s or slower and match the light and framing of your first shot. Adjust aperture or ISO until the meter is within 1.5 EV."}
     ]
   },
   {

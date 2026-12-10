@@ -1,6 +1,6 @@
 # CameraLab
 
-CameraLab teaches manual photography through twelve guided lessons. Begin with aperture, shutter speed, and ISO. Then practice composition, subject movement, and combining camera settings in challenging light. Each lesson uses its own street photograph and has one or more shot checkpoints. A lesson’s first completion opens a badge reveal with a challenge-specific emblem and scene. Earned badges can be opened again in Challenges. The Freeze the action lesson has a moving taxi and a pause control.
+CameraLab teaches manual photography through twelve guided lessons. Begin with aperture, shutter speed, and ISO. Then practice composition, subject movement, and combining camera settings in challenging light. Each lesson uses its own street photograph and has one or more shot checkpoints. A lesson’s first completion opens a badge reveal with a challenge-specific emblem and scene. Earned badges can be opened again in Challenges. The Freeze the action and Let movement blur lessons have moving vehicles and a pause control.
 
 - [Open the course](https://streetlight-camera-lab.freehinny3.chatgpt.site/)
 - [Photography workbook](https://www.krosephoto.com/wp-content/uploads/2019/02/Sweet-Clicks-Photography-Workbook.pdf)
@@ -41,3 +41,5 @@ The twelve lesson JPEGs in `web/assets/` were made with ImageGen. Each prompt sp
 - **vertical.jpg** — A steep colorful old street in Valparaíso with tall facades, vertiginous stairway near x=52%, strong vertical edges, tiny person at x=50%, y=68% for scale, bright detail in windows, plain sky at top, enough height and room to crop portrait.
 
 For the moving taxi, ImageGen retouched the original Freeze the action photograph to remove the taxi and its shadow while preserving the setting and reconstructing the road, crosswalk, curb, railing, shrubs, and stoop. The cleaned background is stored in `web/assets/freeze-street.jpg`. The original taxi is drawn on a separate Canvas layer.
+
+For the tram animation, ImageGen removed the yellow tram, its shadow, and its collector from the lesson photo and reconstructed the rails, road, curb, and buildings behind it. The background plate is `web/assets/blur-street.jpg`. CameraLab animates the tram on its own layer and renders the shutter trail independently of the street.

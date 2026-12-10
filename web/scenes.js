@@ -139,53 +139,99 @@ function paintWalker(ctx,x,y,scale,phase) {
   ctx.restore();
 }
 
-// Trace the taxi from the original photograph so the body and wheels move together.
-function makeTaxiSprite(canvas,photo) {
-  const ctx=canvas.getContext("2d");
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.save();
-  ctx.scale(canvas.width/1152,canvas.height/648);
-  const silhouette=new Path2D(
-    "M149 425 Q151 416 157 405 L162 374 Q158 366 173 362 L213 351 "+
+const vehicleScenes={
+  freeze:{
+    name:"Taxi",background:"freeze-street.jpg",anchor:[485,490],focusHeight:.126,
+    shadow:285,shadowSquash:.055,trailScale:1700,
+    outline:
+      "M149 425 Q151 416 157 405 L162 374 Q158 366 173 362 L213 351 "+
     "Q258 331 301 313 Q342 300 388 297 L449 295 L456 277 L466 276 "+
     "L475 297 Q518 298 554 313 L639 351 Q655 360 680 364 "+
     "L749 376 Q789 383 810 408 L818 421 L826 430 L827 451 L818 453 "+
     "Q823 462 816 467 L817 481 Q804 491 737 492 "+
     "Q732 511 709 515 Q686 520 666 510 Q651 502 644 487 "+
     "L330 487 Q322 505 305 511 Q283 519 261 511 Q242 503 234 482 "+
-    "L177 480 Q157 477 151 466 L147 445 Z"
-  );
-  ctx.clip(silhouette);
+    "L177 480 Q157 477 151 466 L147 445 Z",
+    pose(clock){
+      const phase=positiveRemainder((clock-1600)*.076+650,1560);
+      return {x:(phase-300)/960,y:490/648,scale:1,opacity:1};
+    }
+  },
+  blur:{
+    name:"Tram",background:"blur-street.jpg",anchor:[613,532],focusHeight:.214,
+    shadow:138,shadowSquash:.13,trailScale:4600,
+    outline:
+      "M470 326 L489 326 L490 307 Q490 285 512 271 L521 264 L521 239 "+
+      "Q521 230 536 227 L586 222 L591 217 L639 219 L648 226 L664 228 "+
+      "Q675 230 683 242 L699 252 L709 266 L727 276 L746 290 L765 306 "+
+      "Q774 318 777 337 L777 452 Q778 466 769 477 L745 490 L723 497 "+
+      "L693 514 L664 520 L635 535 L527 534 L510 529 L498 519 L494 503 "+
+      "L491 462 L491 372 L469 369 Z",
+    pose(clock){
+      // Size and ground position change together as the tram follows the rails toward the camera.
+      const fraction=positiveRemainder(clock-1600+9000,20000)/20000;
+      const approach=fraction**1.5;
+      const foreground=approach**3;
+      return {
+        x:.68-.18*approach-.98*foreground,
+        y:.71+.20*approach+.70*foreground,
+        scale:.40+1.40*approach+1.40*foreground,
+        opacity:Math.min(1,fraction/.10)
+      };
+    }
+  }
+};
+
+function positiveRemainder(value,divisor) {
+  return ((value%divisor)+divisor)%divisor;
+}
+
+// Keep the photographed subject and its shutter trail separate from the stationary street.
+function makeVehicleSprite(canvas,photo,vehicle) {
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.scale(canvas.width/1152,canvas.height/648);
+  ctx.clip(new Path2D(vehicle.outline));
   ctx.drawImage(photo,0,0,1152,648);
   ctx.restore();
 }
 
-const taxiTrack={speed:.076,width:1560,start:350,sourceCenter:404};
-function taxiX(clock) {
-  const leadOut=300;
-  return ((clock-1600)*taxiTrack.speed+taxiTrack.start+leadOut)%taxiTrack.width-leadOut;
+function drawVehicleAt(ctx,sprite,vehicle,pose,opacity=1) {
+  const [ax,ay]=vehicle.anchor;
+  ctx.save();
+  ctx.globalAlpha=pose.opacity*opacity;
+  ctx.translate(pose.x*sprite.width,pose.y*sprite.height);
+  ctx.scale(pose.scale,pose.scale);
+  ctx.drawImage(sprite,-ax*sprite.width/1152,-ay*sprite.height/648);
+  ctx.restore();
 }
 
-function paintTaxi(ctx,sprite,exposureLayer,clock,shutter) {
-  const shift=taxiX(clock)-taxiTrack.sourceCenter;
-  const ground=490/648*sprite.height;
+function paintVehicle(ctx,sprite,exposureLayer,vehicle,clock,shutter) {
+  const pose=vehicle.pose(clock),radius=vehicle.shadow;
   ctx.save();
-  ctx.translate(shift+taxiTrack.sourceCenter,ground);
-  ctx.scale(.95,.055);
-  const shadow=ctx.createRadialGradient(0,0,120,0,0,285);
+  ctx.globalAlpha=pose.opacity;
+  ctx.translate(pose.x*sprite.width,pose.y*sprite.height);
+  ctx.scale(pose.scale,pose.scale*vehicle.shadowSquash);
+  const shadow=ctx.createRadialGradient(0,0,radius*.4,0,0,radius);
   shadow.addColorStop(0,"#05070a88");shadow.addColorStop(1,"#05070a00");
-  ctx.fillStyle=shadow;ctx.fillRect(-285,-285,570,570);
+  ctx.fillStyle=shadow;
+  ctx.fillRect(-radius,-radius,radius*2,radius*2);
   ctx.restore();
 
-  const trail=Math.min(43,shutter*taxiTrack.speed*1700);
-  const samples=trail>1.1?Math.min(13,Math.ceil(trail/2)+1):1;
-  if(samples===1){ctx.drawImage(sprite,shift,0);return;}
+  const duration=Math.min(650,shutter*vehicle.trailScale);
+  const earlier=vehicle.pose(clock-duration);
+  const distance=Math.hypot((pose.x-earlier.x)*sprite.width,(pose.y-earlier.y)*sprite.height,(pose.scale-earlier.scale)*160);
+  if(distance<=1.1){drawVehicleAt(ctx,sprite,vehicle,pose);return;}
+  const samples=Math.min(13,Math.ceil(distance/2)+1);
   const smear=exposureLayer.getContext("2d");
   smear.clearRect(0,0,sprite.width,sprite.height);
   smear.save();
   smear.globalCompositeOperation="lighter";
-  smear.globalAlpha=1/samples;
-  for(let i=0;i<samples;i++)smear.drawImage(sprite,shift-i*trail/(samples-1),0);
+  for(let i=0;i<samples;i++){
+    const frame=vehicle.pose(clock-i*duration/(samples-1));
+    drawVehicleAt(smear,sprite,vehicle,frame,1/samples);
+  }
   smear.restore();
   ctx.drawImage(exposureLayer,0,0);
 }

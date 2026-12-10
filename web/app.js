@@ -13,7 +13,7 @@ const canvas=$("preview"), outputContext=canvas.getContext("2d");
 const width=960,height=540;
 const makeLayer=()=>Object.assign(document.createElement("canvas"),{width,height});
 const base=makeLayer(),layer=makeLayer(),photoSurface=makeLayer();
-const taxiSprite=makeLayer(),taxiExposure=makeLayer();
+const vehicleSprite=makeLayer(),vehicleExposure=makeLayer();
 const surface=photoSurface.getContext("2d",{willReadFrequently:true});
 const noise=new Float32Array(width*height);
 let seed=987653;
@@ -24,7 +24,7 @@ for (let i=0;i<noise.length;i++) {
 const linear=Float64Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4);
 let sceneId="kyoto",selected=scenes.kyoto,focus=[...selected.subject],focusMode=0;
 let ready=false,saving=false,frame=0,imageVersion=0,currentPage="",galleryVersion=0,noticeTimer;
-let taxiReady=false,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").matches,clock=1600,lastRender=0;
+let activeVehicle,motionPlaying=!matchMedia("(prefers-reduced-motion: reduce)").matches,clock=1600,lastRender=0;
 let panX=.5,panY=.5,drag,activeLesson,attempt=[],lessonRun=0,lightMode="natural";
 let courseProgress=readCourseProgress();
 const completed = lesson=>Boolean(courseProgress[lesson.id]?.completed);
@@ -130,7 +130,7 @@ function blurred(radius, horizontal) {
 function scheduleRender() {
   if (ready && !frame) frame=requestAnimationFrame(tick);
 }
-function motionAvailable() { return sceneId==="generated" || taxiReady; }
+function motionAvailable() { return sceneId==="generated" || Boolean(activeVehicle); }
 function tick(time) {
   frame=0;
   if (!ready || currentPage!=="camera" || $("badge-dialog").open) return;
@@ -143,7 +143,10 @@ function tick(time) {
   if (motionAvailable() && motionPlaying) scheduleRender();
 }
 function subjectPoint() {
-  if(taxiReady)return [taxiX(clock)/width,.63];
+  if(activeVehicle){
+    const pose=activeVehicle.pose(clock);
+    return [pose.x,pose.y-activeVehicle.focusHeight*pose.scale];
+  }
   if(sceneId!=="generated")return selected.subject;
   const speed=selected.walker ? .061 : .137;
   return [((clock*speed+250)%1120-80)/width,selected.riderY-.07];
@@ -180,8 +183,8 @@ function drawEffects() {
     softMask(ctx,target,width*.48,height*.52,false);
     surface.drawImage(layer,0,0);
   }
-  if(taxiReady) {
-    paintTaxi(surface,taxiSprite,taxiExposure,clock,shutter);
+  if(activeVehicle) {
+    paintVehicle(surface,vehicleSprite,vehicleExposure,activeVehicle,clock,shutter);
   } else if(sceneId!=="generated"&&selected.moving!==false) {
     const movement=Math.min(35,shutter*170);
     if(movement>.65) {
@@ -314,7 +317,7 @@ function selectScene(locationName,subjectType,lesson) {
   const id=lesson ? lesson.id : (!subjectType&&Object.hasOwn(scenes,preset)?preset:"generated");
   sceneId=id;
   const version=++imageVersion;
-  ready=false;taxiReady=false;$("capture").disabled=true;
+  ready=false;activeVehicle=undefined;$("capture").disabled=true;
   lastRender=0;clock=1600;
   selected=lesson ? {city:lesson.city,title:lesson.scene,light:lesson.skill,base:lesson.base,subject:lesson.subject,moving:!!lesson.moving,lesson:true} : scenes[id] || {
     city:normalized,base:[5.6,250,400],...paintStreet(base.getContext("2d"),normalized,width,height)
@@ -337,19 +340,20 @@ function selectScene(locationName,subjectType,lesson) {
   image.onload=async()=>{
     if(version!==imageVersion)return;
     let background=image;
-    if(id==="freeze") {
+    const vehicle=vehicleScenes[id];
+    if(vehicle) {
       const street=new Image();
-      street.src="assets/freeze-street.jpg";
+      street.src="assets/"+vehicle.background;
       try {
         await street.decode();
         if(version!==imageVersion)return;
-        makeTaxiSprite(taxiSprite,image);
-        taxiReady=true;
+        makeVehicleSprite(vehicleSprite,image,vehicle);
+        activeVehicle=vehicle;
         background=street;
         $("motion").hidden=false;
       } catch {
         if(version!==imageVersion)return;
-        notify("Taxi motion could not load. The still scene is available.");
+        notify(vehicle.name+" motion could not load. The still scene is available.");
       }
     }
     const scale=Math.max(width/background.width,height/background.height),w=background.width*scale,h=background.height*scale;
