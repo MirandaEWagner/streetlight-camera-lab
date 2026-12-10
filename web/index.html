@@ -24,18 +24,35 @@
         <canvas id="preview" width="960" height="540" tabindex="0" aria-label="Viewfinder. Drag or use arrow keys to pan. Click to place focus."></canvas>
         <div class="view-top"><span><i></i> <span id="view-mode">LIVE VIEW</span></span><span id="scene-name">KYOTO, JAPAN</span></div>
         <div id="grid" class="grid-overlay" hidden></div>
-<div id="focus-point" class="focus-point" aria-hidden="true"></div>
+        <div id="focus-point" class="focus-point" aria-hidden="true"></div>
+        <div id="thirds-target" class="thirds-target" aria-hidden="true" hidden></div>
+        <span id="thirds-subject" class="thirds-subject" aria-hidden="true" hidden></span>
         <div class="view-bottom"><span id="image-settings">f/5.6 · 1/125 s · ISO 400</span><span>SIMULATED SCENE</span></div>
       </div>
 
+        <p id="thirds-hint" class="thirds-hint" role="status" hidden></p>
         <div id="view-guide" class="view-guide"><div><strong>Set up the shot</strong><button id="close-view-guide" type="button" aria-label="Hide setup tip">×</button></div><p id="view-guide-text"></p></div>
       </div>
-      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
+      <div class="view-tools"><div><strong id="scene-title">Lantern alley</strong><div id="scene-light">Blue hour</div></div><div class="tools"><button id="show-thirds-examples" type="button" hidden>Framing examples</button><button id="show-view-guide" type="button" aria-pressed="true">Setup tip</button><button id="motion" type="button" hidden>Pause motion</button><button id="grid-toggle" type="button" aria-pressed="false">Grid</button></div></div>
       <details class="frame-panel" open><summary>Frame the shot</summary><div class="frame-controls">
         <label>Aspect ratio<select id="ratio"><option value="16:9">Wide · 16:9</option><option value="4:3">Classic · 4:3</option><option value="1:1">Square · 1:1</option><option value="3:4">Portrait · 3:4</option></select></label>
         <label>Zoom <output id="zoom-value">1.0×</output><input id="zoom" type="range" min="1" max="2.75" value="1" step=".05"></label>
         <button id="focus" type="button">Focus · Subject</button><button id="frame-reset" type="button">Reset frame</button>
       </div><p>Drag to reframe. Click to focus. Zoom in for more room to pan.</p></details>
+      <section id="thirds-examples" class="section-panel thirds-examples" aria-labelledby="thirds-examples-title" hidden>
+        <h2 id="thirds-examples-title" tabindex="-1">Two frames that pass</h2>
+        <p>Put the center of the red coat at a crossing. Both frames leave space around the person.</p>
+        <div class="thirds-example-grid">
+          <figure>
+            <div class="thirds-example-image"><canvas id="thirds-example-left" width="384" height="216" role="img" aria-label="The red coat at the lower-left grid crossing, with open water on the right."></canvas><span class="grid-overlay" aria-hidden="true"></span><span class="thirds-subject example-left" aria-hidden="true"></span></div>
+            <figcaption><strong>Lower left</strong><span>Leaves space in the direction she’s looking.</span><button type="button" id="use-thirds-left">Use lower-left frame</button></figcaption>
+          </figure>
+          <figure>
+            <div class="thirds-example-image"><canvas id="thirds-example-right" width="384" height="216" role="img" aria-label="The red coat at the lower-right grid crossing, with buildings on the left."></canvas><span class="grid-overlay" aria-hidden="true"></span><span class="thirds-subject example-right" aria-hidden="true"></span></div>
+            <figcaption><strong>Lower right</strong><span>Includes more of the street and buildings.</span><button type="button" id="use-thirds-right">Use lower-right frame</button></figcaption>
+          </figure>
+        </div>
+      </section>
       <section id="lesson-coach" class="section-panel lesson-coach" aria-labelledby="coach-title">
         <div class="panel-title"><div><div id="lesson-level" class="eyebrow"></div><h2 id="coach-title"></h2></div><span id="lesson-badge" class="course-badge" hidden>✓ Complete</span></div>
         <p id="coach-text"></p><h3>Photo checkpoints</h3><ol id="checkpoints"></ol><p id="checkpoint-result" class="checkpoint-result" role="status" hidden></p><button id="advance-lesson" type="button" class="primary advance-lesson" hidden>Continue course</button>

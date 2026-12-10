@@ -40,10 +40,10 @@ const lessons = [
   },
   {
     id:"thirds",level:0,title:"Use the rule of thirds",skill:"Composition grid",
-    city:"Lisbon, Portugal",scene:"Waterfront promenade",base:[5.6,250,400],subject:[.51,.61],
+    city:"Lisbon, Portugal",scene:"Waterfront promenade",base:[5.6,250,400],subject:[.517,.589],
     concept:"A thirds grid divides the frame into nine rectangles. Placing a subject near an intersection gives it space and a clear position.",
-    setup:"Turn on Grid. Zoom to about 1.5×, then drag the scene until the person is near a grid crossing. You can also use the arrow keys.",
-    checks:[{target:"Turn on the grid and place the person near a thirds intersection.",test:s=>s.grid&&nearThirds(s),retry:"Turn on Grid. Zoom in, then pan so the person sits near a vertical and horizontal grid crossing."}]
+    setup:"The dot marks the center of the red coat. Drag it into the outlined grid crossing and wait for the green Ready to shoot message. Either example below will pass.",
+    checks:[{target:"With the grid on, move the red-coat dot into a target and take the shot when it turns green.",test:thirdsReady,retry:thirdsDirection}]
   },
   {
     id:"blur",level:1,title:"Let movement blur",skill:"Slow shutter",
@@ -110,9 +110,35 @@ function sameSetup(shot,reference) {
   return reference && shot.ratio===reference.ratio && shot.light===reference.light &&
     ["x","y","w","h"].every(key=>Math.abs(shot.crop[key]-reference.crop[key])<12);
 }
-function nearThirds({x,y}) {
-  const distance=n=>Math.min(Math.abs(n-1/3),Math.abs(n-2/3));
-  return distance(x)<.105 && distance(y)<.105;
+const thirdsTolerance=.105;
+const lowerThirdsExamples=[
+  {id:"left",x:1/3,y:2/3},
+  {id:"right",x:2/3,y:2/3}
+];
+function thirdsTarget({x,y}) {
+  const closest=value=>value<=.5?1/3:2/3;
+  const tx=closest(x),ty=closest(y);
+  const dx=tx-x,dy=ty-y;
+  return {x:tx,y:ty,dx,dy,aligned:Math.abs(dx)<=thirdsTolerance&&Math.abs(dy)<=thirdsTolerance};
+}
+function thirdsReady(shot) {
+  return shot.grid&&thirdsTarget(shot).aligned;
+}
+function thirdsDirection(shot) {
+  if(!shot.grid)return "Turn on Grid to see the framing targets.";
+  if(thirdsReady(shot))return "Ready to shoot. The red-coat dot is inside the target.";
+  const {dx,dy}=thirdsTarget(shot),{crop,width,height}=shot;
+  const needsMoreRoom=(delta,origin,size,extent)=>{
+    const desired=origin-delta*size;
+    return Math.abs(desired-Math.max(0,Math.min(extent-size,desired)))>size*thirdsTolerance;
+  };
+  if(needsMoreRoom(dx,crop.x,crop.w,width)||needsMoreRoom(dy,crop.y,crop.h,height)){
+    return "Zoom in a little, then drag the red-coat dot toward the outlined crossing.";
+  }
+  const directions=[];
+  if(Math.abs(dx)>thirdsTolerance)directions.push(dx<0?"left":"right");
+  if(Math.abs(dy)>thirdsTolerance)directions.push(dy<0?"up":"down");
+  return "Drag the photo "+directions.join(" and ")+" to bring the red-coat dot into the target.";
 }
 function readCourseProgress() {
   try {

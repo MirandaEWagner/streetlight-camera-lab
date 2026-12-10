@@ -150,3 +150,24 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;background:var(--focu
   .badge-dialog[open] .badge-emblem{animation:badge-reveal .28s ease-out both}
   @keyframes badge-reveal{from{transform:scale(.82);opacity:.35}to{transform:scale(1);opacity:1}}
 }
+
+#camera[data-lesson="thirds"] .view-guide{position:relative;inset:auto;margin:.4rem 0;max-width:none}
+.thirds-target,.thirds-subject{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.thirds-target{width:21%;height:21%;border:2px dashed #ffdb90;background:#ffdb9020;border-radius:5px;box-shadow:0 0 0 1px #15160d99}
+.thirds-target.aligned{border-style:solid;border-color:#d7fa75;background:#d7fa7528}
+.thirds-subject{width:.76rem;height:.76rem;background:#fff1ba;border:2px solid #5c231b;border-radius:50%;box-shadow:0 0 0 2px #111}
+.thirds-hint{margin:.4rem 0;padding:.55rem .65rem;border-left:3px solid #eed18c;border-radius:5px;background:#302b1d;color:#f7eacb;font-size:.88rem;line-height:1.4}
+.thirds-hint.aligned{border-left-color:var(--accent);background:#273320;color:#e3f6bc}
+.thirds-examples{margin-top:.75rem}
+.thirds-examples>p{color:var(--muted);line-height:1.45;margin:.45rem 0 .8rem}
+.thirds-example-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.thirds-example-grid figure{margin:0;background:#141717;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.thirds-example-image{position:relative}
+.thirds-example-image canvas{display:block;width:100%;height:auto}
+.thirds-example-image .example-left{left:33.333%;top:66.667%}
+.thirds-example-image .example-right{left:66.667%;top:66.667%}
+.thirds-example-grid figcaption{padding:.55rem;display:flex;flex:1;flex-direction:column;gap:.3rem}
+.thirds-example-grid figcaption span{font-size:.85rem;color:var(--muted);line-height:1.35}
+.thirds-example-grid button{margin-top:auto;align-self:start}
+@media(max-width:660px){#camera .thirds-examples{order:5;margin-top:0}#camera[data-lesson="thirds"] .lesson-coach{order:6}}
+@media(max-width:390px){.thirds-example-grid{grid-template-columns:1fr}}

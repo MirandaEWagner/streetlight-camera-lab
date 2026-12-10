@@ -148,13 +148,19 @@ function subjectPoint() {
   const speed=selected.walker ? .061 : .137;
   return [((clock*speed+250)%1120-80)/width,selected.riderY-.07];
 }
-function viewport() {
-  const ratio=$("ratio").value.split(":").map(Number);
-  const aspect=ratio[0]/ratio[1],zoom=Number($("zoom").value);
+function frameCrop(format,zoom,centerX,centerY) {
+  const ratio=format.split(":").map(Number);
+  const aspect=ratio[0]/ratio[1];
   const w=Math.min(width,height*aspect)/zoom,h=w/aspect;
-  const x=Math.max(0,Math.min(width-w,panX*width-w/2));
-  const y=Math.max(0,Math.min(height-h,panY*height-h/2));
+  const x=Math.max(0,Math.min(width-w,centerX*width-w/2));
+  const y=Math.max(0,Math.min(height-h,centerY*height-h/2));
   return {x,y,w,h};
+}
+function viewport() {
+  return frameCrop($("ratio").value,Number($("zoom").value),panX,panY);
+}
+function projectPoint(crop,[x,y]) {
+  return {x:(x*width-crop.x)/crop.w,y:(y*height-crop.y)/crop.h};
 }
 function updateFinder() {
   const crop=viewport(), fw=Math.floor(Math.min(width,height*crop.w/crop.h)),fh=Math.round(fw*crop.h/crop.w);
@@ -217,11 +223,63 @@ function render() {
   const crop=viewport();
   outputContext.drawImage(photoSurface,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
   const point=focusMode===0 ? subjectPoint() : focus;
-  const left=(point[0]*width-crop.x)/crop.w,top=(point[1]*height-crop.y)/crop.h;
-  $("focus-point").hidden=left<0||left>1||top<0||top>1;
-  $("focus-point").style.left=left*100+"%";
-  $("focus-point").style.top=top*100+"%";
+  const focusPosition=projectPoint(crop,point);
+  const useThirdsGuide=activeLesson?.id==="thirds";
+  const focusBox=$("focus-point");
+  focusBox.hidden=(useThirdsGuide&&focusMode===0)||!pointInFrame(focusPosition);
+  positionOverlay(focusBox,focusPosition);
+  if(useThirdsGuide)updateThirdsGuide(crop);
 }
+function pointInFrame({x,y}) {
+  return x>=0&&x<=1&&y>=0&&y<=1;
+}
+function positionOverlay(element,{x,y}) {
+  element.style.left=x*100+"%";
+  element.style.top=y*100+"%";
+}
+function framingState(crop=viewport()) {
+  return {...projectPoint(crop,subjectPoint()),crop,width,height,grid:!$("grid").hidden};
+}
+function updateThirdsGuide(crop=viewport()) {
+  const shot=framingState(crop), target=$("thirds-target"), marker=$("thirds-subject"), hint=$("thirds-hint");
+  const goal=thirdsTarget(shot),aligned=thirdsReady(shot);
+  target.hidden=!shot.grid;
+  marker.hidden=!pointInFrame(shot);
+  positionOverlay(target,goal);
+  positionOverlay(marker,shot);
+  target.classList.toggle("aligned",aligned);
+  hint.classList.toggle("aligned",aligned);
+  const message=thirdsDirection(shot);
+  if(hint.textContent!==message)hint.textContent=message;
+}
+function thirdsExampleFrame(example) {
+  const zoom=1.4,ratio="16:9",[x,y]=selected.subject;
+  return {zoom,ratio,centerX:x+(.5-example.x)/zoom,centerY:y+(.5-example.y)/zoom};
+}
+function drawThirdsExamples() {
+  for(const example of lowerThirdsExamples){
+    const {zoom,ratio,centerX,centerY}=thirdsExampleFrame(example);
+    const crop=frameCrop(ratio,zoom,centerX,centerY), sample=$("thirds-example-"+example.id);
+    sample.getContext("2d").drawImage(base,crop.x,crop.y,crop.w,crop.h,0,0,sample.width,sample.height);
+  }
+  $("thirds-examples").hidden=false;
+}
+for(const example of lowerThirdsExamples){
+  $("use-thirds-"+example.id).addEventListener("click",()=>{
+    if(activeLesson?.id!=="thirds"||!ready)return;
+    const {zoom,ratio,centerX,centerY}=thirdsExampleFrame(example);
+    $("zoom").value=zoom;
+    $("ratio").value=ratio;
+    panX=centerX;panY=centerY;
+    setGrid(true);setFocus(0);updateFinder();
+    canvas.focus({preventScroll:true});
+    canvas.scrollIntoView({block:"nearest"});
+  });
+}
+$("show-thirds-examples").addEventListener("click",()=>{
+  $("thirds-examples-title").focus({preventScroll:true});
+  $("thirds-examples").scrollIntoView({block:"nearest"});
+});
 function applyCameraSettings([a,s,i]) {
   [a,1/s,i].forEach((value,row)=>{sliders[row].input.value=settings[row].values.indexOf(value);});
   update();
@@ -235,9 +293,10 @@ function setFocus(mode,point) {
 function setGrid(state) {
   $("grid").hidden=!state;
   $("grid-toggle").setAttribute("aria-pressed",String(state));
+  scheduleRender();
 }
 function resetFrame() {
-  panX=.5;panY=.5;$("zoom").value=1;$("ratio").value="16:9";
+  panX=.5;panY=.5;$("zoom").value=activeLesson?.id==="thirds"?1.5:1;$("ratio").value="16:9";
   setFocus(0);updateFinder();
 }
 function panBy(dx,dy) {
@@ -271,6 +330,7 @@ function selectScene(locationName,subjectType,lesson) {
   applyCameraSettings(selected.base);
   const complete=()=>{
     ready=true;$("capture").disabled=saving;render();scheduleRender();
+    if(id==="thirds")drawThirdsExamples();
   };
   if(id==="generated"){complete();return;}
   const image=new Image();
@@ -394,11 +454,11 @@ function setGuide(state) {
 }
 function captureState() {
   const crop=viewport(), subject=subjectPoint(), focusedAt=focusMode===0?subject:focus;
-  const x=(subject[0]*width-crop.x)/crop.w,y=(subject[1]*height-crop.y)/crop.h;
+  const framing=framingState(crop),{x,y}=framing;
   const [a,shutter,iso]=values();
   return {
-    a,speed:Math.round(1/shutter),iso,ev:exposure(values()),x,y,crop,
-    ratio:$("ratio").value,zoom:Number($("zoom").value),light:lightMode,grid:!$("grid").hidden,
+    ...framing,a,speed:Math.round(1/shutter),iso,ev:exposure(values()),
+    ratio:$("ratio").value,zoom:Number($("zoom").value),light:lightMode,
     visible:x>.09&&x<.91&&y>.1&&y<.9,
     focused:Math.hypot(focusedAt[0]-subject[0],focusedAt[1]-subject[1])<.12
   };
@@ -497,7 +557,8 @@ function assessCapture(lesson,shot) {
   if(!checkpoint) {feedback.textContent="Photo saved. You’ve already met all the checkpoints in this run.";return;}
   if(!checkpoint.test(shot,attempt[0])){
     feedback.classList.add("retry");
-    feedback.textContent="Photo saved. Try again. "+checkpoint.retry;
+    const retry=typeof checkpoint.retry==="function"?checkpoint.retry(shot):checkpoint.retry;
+    feedback.textContent="Photo saved. Try again. "+retry;
   } else {
     attempt.push(shot);
     const done=attempt.length===lesson.checks.length;
@@ -535,7 +596,15 @@ function openLesson(lesson,navigate=true) {
   $("checkpoint-result").hidden=true;
   $("advance-lesson").hidden=true;
   $("dial-coach").hidden=true;
-  setGrid(false);
+  const thirds=lesson?.id==="thirds";
+  $("camera").dataset.lesson=lesson?.id || "";
+  $("thirds-examples").hidden=true;
+  $("thirds-target").hidden=true;
+  $("thirds-subject").hidden=true;
+  $("thirds-hint").hidden=!thirds;
+  $("show-thirds-examples").hidden=!thirds;
+  $("thirds-hint").textContent="";
+  setGrid(thirds);
   setGuide(Boolean(lesson));
   if(lesson) {
     $("lesson-level").textContent=levels[lesson.level].name+" · "+lesson.skill;
@@ -675,6 +744,7 @@ canvas.addEventListener("keydown",event=>{
   if(!Object.hasOwn(directions,event.key))return;
   event.preventDefault();panBy(...directions[event.key]);
 });
-const initialLesson=lessons.find(lesson=>!completed(lesson))||lessons[0];
+const requestedLesson=new URLSearchParams(location.search).get("lesson");
+const initialLesson=lessons.find(lesson=>lesson.id===requestedLesson)||lessons.find(lesson=>!completed(lesson))||lessons[0];
 openLesson(initialLesson,false);
 showPage();
